@@ -19,14 +19,24 @@
 
 import type { MetadataRoute } from "next";
 
+// 2026-12-15: "/_next/" is deliberately NOT disallowed any more. It carries
+// every JS chunk (/_next/static/) and the optimised images
+// (/_next/image?url=...), including the hero photo - on a sampled article 19
+// of 25 <img> tags went through it. Blocking it kept Googlebot from running
+// our scripts or loading those photos when it rendered a page. Google's
+// guidance is explicit: never block resources a page needs to render.
 const PUBLIC_DISALLOW = [
   "/api/",
   "/search",            // dynamic search pages - no SEO value
   "/admin/",
-  "/_next/",
   "/*?preview=*",       // preview-mode URLs
   "/verify/",           // press-card QR verification pages - noindex, not a ranking surface
 ];
+
+// /api/og-photo/<slug> is the og:image / twitter:image of every article, so
+// it must stay fetchable even though the rest of /api/ is closed. The longer
+// (more specific) Allow wins over "Disallow: /api/" for Google and Bing.
+const PUBLIC_ALLOW = ["/", "/api/og-photo/"];
 
 // Google-Extended is deliberately NOT in this list.
 //
@@ -68,21 +78,21 @@ export default function robots(): MetadataRoute.Robots {
       // Generic crawlers: allow with the usual exclusions.
       {
         userAgent: "*",
-        allow: "/",
+        allow: PUBLIC_ALLOW,
         disallow: PUBLIC_DISALLOW,
       },
       // Explicit allow for known-good search engines + their image variants.
       // Redundant with the wildcard rule above but makes the policy visible
       // to people reading the file.
-      { userAgent: "Googlebot", allow: "/", disallow: PUBLIC_DISALLOW },
-      { userAgent: "Googlebot-News", allow: "/", disallow: PUBLIC_DISALLOW },
-      { userAgent: "Googlebot-Image", allow: "/", disallow: PUBLIC_DISALLOW },
-      { userAgent: "AdsBot-Google", allow: "/", disallow: PUBLIC_DISALLOW },
-      { userAgent: "Bingbot", allow: "/", disallow: PUBLIC_DISALLOW },
-      { userAgent: "DuckDuckBot", allow: "/", disallow: PUBLIC_DISALLOW },
-      { userAgent: "YandexBot", allow: "/", disallow: PUBLIC_DISALLOW },
+      { userAgent: "Googlebot", allow: PUBLIC_ALLOW, disallow: PUBLIC_DISALLOW },
+      { userAgent: "Googlebot-News", allow: PUBLIC_ALLOW, disallow: PUBLIC_DISALLOW },
+      { userAgent: "Googlebot-Image", allow: PUBLIC_ALLOW, disallow: PUBLIC_DISALLOW },
+      { userAgent: "AdsBot-Google", allow: PUBLIC_ALLOW, disallow: PUBLIC_DISALLOW },
+      { userAgent: "Bingbot", allow: PUBLIC_ALLOW, disallow: PUBLIC_DISALLOW },
+      { userAgent: "DuckDuckBot", allow: PUBLIC_ALLOW, disallow: PUBLIC_DISALLOW },
+      { userAgent: "YandexBot", allow: PUBLIC_ALLOW, disallow: PUBLIC_DISALLOW },
       // AI search / citation bots: allowed with the standard exclusions.
-      ...AI_SEARCH_BOTS.map((bot) => ({ userAgent: bot, allow: "/", disallow: PUBLIC_DISALLOW })),
+      ...AI_SEARCH_BOTS.map((bot) => ({ userAgent: bot, allow: PUBLIC_ALLOW, disallow: PUBLIC_DISALLOW })),
       // AI training crawlers: blanket disallow. These don't drive traffic;
       // they ingest text for model training and send back no citation.
       ...AI_TRAINING_BOTS.map((bot) => ({ userAgent: bot, disallow: "/" })),
