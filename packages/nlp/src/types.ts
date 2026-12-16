@@ -15,6 +15,9 @@ export interface LocationEntry {
   /** Optional parent linkage - used for disambiguation when names collide. */
   parentDistrictSlug?: string;
   parentConstituencySlug?: string;
+  /** The constituency that stories about this place are filed under. For a
+   *  district that is the town it is named after, if there is one. */
+  constituencyId?: string;
 }
 
 /** One detected mention. */

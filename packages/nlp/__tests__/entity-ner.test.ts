@@ -77,3 +77,28 @@ test("isAutoApply: short token never auto-applies", () => {
   expect(isAutoApply({ tagId: "t", confidence: "HIGH", matchedTerm: "chandrababu", occurrences: 1 }, 11)).toBe(true);
   expect(isAutoApply({ tagId: "t", confidence: "LOW", matchedTerm: "chandrababu", occurrences: 1 }, 11)).toBe(false);
 });
+
+// Found 2026-12-16: Telugu names were matched as plain substrings, so the topic
+// "paddy" sat on ~900 stories that only said "explained" or "last", and the actor
+// Nani on every story that mentioned a plane or a darshan.
+describe("Telugu names match whole words only", () => {
+  const PADDY: EntityEntry = { tagId: "paddy", name: "వరి", nameEn: "Paddy", aliases: [] };
+  const NANI: EntityEntry = { tagId: "nani", name: "నాని", aliases: [] };
+  const ALLEGATION: EntityEntry = { tagId: "allegation", name: "ఆరోపణ", aliases: [] };
+  const found = (title: string) =>
+    detectEntities({ title, body: "", gazetteer: [PADDY, NANI, ALLEGATION] }).map((m) => m.tagId);
+
+  test("not inside another word", () => {
+    expect(found("అధికారులు వివరించారు")).toEqual([]); // explained
+    expect(found("చివరి రోజు జనవరి 5")).toEqual([]); // last; January
+    expect(found("విమానానికి బాంబు బెదిరింపు")).toEqual([]); // to the plane
+    expect(found("శ్రీవారి దర్శనానికి రద్దీ")).toEqual([]); // for darshan
+  });
+
+  test("the word itself, with case endings and plurals", () => {
+    expect(found("వరి కోతలు ప్రారంభం")).toEqual(["paddy"]);
+    expect(found("నానికి కొత్త సినిమా")).toEqual(["nani"]);
+    expect(found("ఎమ్మెల్యే ఆరోపణలపై విచారణ")).toEqual(["allegation"]);
+    expect(found("ఆరోపణలు చేసిన నేత")).toEqual(["allegation"]);
+  });
+});

@@ -8,4 +8,5 @@ export * from "./types";
 export { detectLocations } from "./location-ner";
 export { detectEntities, isAutoApply } from "./entity-ner";
 export type { EntityEntry, EntityMention } from "./entity-ner";
+export { wholeWord } from "./telugu";
 export { teluguToAscii, teluguTitleToSlug } from "./transliterate";
