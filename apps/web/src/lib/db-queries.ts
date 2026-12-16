@@ -288,9 +288,11 @@ export async function getHomepageData() {
   };
 }
 
+// Stories in the trash are gone for readers. The automatic trash filter in
+// packages/db covers lists but not findUnique, so lookups by slug say it here.
 export async function getArticleBySlug(slug: string) {
   const row = await prisma.content.findUnique({
-    where: { slug },
+    where: { slug, deletedAt: null },
     include: {
       category: { select: { name: true, nameEn: true, slug: true, color: true } },
       // Author fields extended (Spec #4 B1 #197) so the NewsArticle JSON-LD
@@ -314,7 +316,7 @@ export async function getArticleBySlug(slug: string) {
 
 export async function getWebStoryBySlug(slug: string) {
   const row = await prisma.content.findUnique({
-    where: { slug },
+    where: { slug, deletedAt: null },
     include: { category: { select: { name: true, slug: true } } },
   });
   if (!row || row.type !== "WEB_STORY" || row.status !== "PUBLISHED") return null;
@@ -323,7 +325,7 @@ export async function getWebStoryBySlug(slug: string) {
 
 export async function getPhotoGalleryBySlug(slug: string) {
   const row = await prisma.content.findUnique({
-    where: { slug },
+    where: { slug, deletedAt: null },
     include: { category: { select: { name: true, slug: true, color: true } } },
   });
   if (!row || row.type !== "PHOTO_GALLERY" || row.status !== "PUBLISHED") return null;
@@ -332,7 +334,7 @@ export async function getPhotoGalleryBySlug(slug: string) {
 
 export async function getCartoonBySlug(slug: string) {
   const row = await prisma.content.findUnique({
-    where: { slug },
+    where: { slug, deletedAt: null },
     include: { category: { select: { name: true, slug: true, color: true } } },
   });
   if (!row || row.type !== "CARTOON" || row.status !== "PUBLISHED") return null;

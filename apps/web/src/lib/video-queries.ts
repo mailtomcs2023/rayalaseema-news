@@ -106,7 +106,7 @@ export async function countVideos(kind: "all" | "video" | "short" = "all"): Prom
 /** Full row for /videos/<slug>. Returns null for anything unpublished. */
 export async function getVideoBySlug(slug: string) {
   const row = await prisma.content.findUnique({
-    where: { slug },
+    where: { slug, deletedAt: null },
     include: {
       category: { select: { name: true, slug: true } },
       constituency: { select: { name: true, slug: true, district: { select: { name: true, slug: true } } } },
