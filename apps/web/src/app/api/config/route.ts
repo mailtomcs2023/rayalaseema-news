@@ -1,12 +1,7 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@rayalaseema/db";
+import { getSiteConfig } from "@/lib/db-queries";
 
-// GET /api/config - fetch all site config
+// GET /api/config - site settings for the browser, without the private ones
 export async function GET() {
-  const configs = await prisma.siteConfig.findMany();
-  const configMap: Record<string, string> = {};
-  for (const c of configs) {
-    configMap[c.key] = c.value;
-  }
-  return NextResponse.json(configMap);
+  return NextResponse.json(await getSiteConfig());
 }

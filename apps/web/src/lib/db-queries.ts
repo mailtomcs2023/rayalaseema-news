@@ -143,8 +143,14 @@ function projectBreakingNews<T extends { title: string; payload?: unknown }>(row
 
 // ---------- Site config ----------
 
+// Passwords saved on the admin Settings page. Whatever getSiteConfig() returns
+// can reach the browser (/api/config, client props), so these are never loaded.
+const PRIVATE_SETTING = ["token", "secret", "password", "api_key"];
+
 export async function getSiteConfig(): Promise<Record<string, string>> {
-  const configs = await prisma.siteConfig.findMany();
+  const configs = await prisma.siteConfig.findMany({
+    where: { NOT: { OR: PRIVATE_SETTING.map((part) => ({ key: { contains: part } })) } },
+  });
   const map: Record<string, string> = {};
   configs.forEach((c) => (map[c.key] = c.value));
   return map;
