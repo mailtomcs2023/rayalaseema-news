@@ -17,6 +17,7 @@ import { buildSlugFromTitle, isPlaceholderSlug, sanitizeSlug } from "@/lib/slug"
 import { canSetStatus, ARTICLE_STATUSES } from "@/lib/permissions";
 import { confirm } from "@/components/confirm-dialog";
 import type { Role } from "@prisma/client";
+import type { IndexTierChoice } from "@rayalaseema/db";
 import { RichEditor, type RichEditorRef } from "@/components/rich-editor";
 import { ImageUpload } from "@/components/image-upload";
 import { VideoUpload } from "@/components/video-upload";
@@ -41,6 +42,12 @@ import { toast } from "sonner";
 import { z } from "zod";
 
 interface Category { id: string; name: string; nameEn: string; slug: string; parentId?: string | null }
+
+// A stored tier is an editor's choice only when it was saved as one; otherwise
+// the field shows Auto, so re-saving a story keeps following the rule.
+function tierChoice(row: any): IndexTierChoice {
+  return row?.indexTierManual || row?.indexTier === "FLAGSHIP" ? row.indexTier : "AUTO";
+}
 
 // ISO timestamp -> the local-time "YYYY-MM-DDTHH:mm" the <DateTimePicker>
 // expects. Empty string when the row has no scheduled time. Centralised so
@@ -125,9 +132,13 @@ export default function ContentEditorPage() {
   const isDirtyRef = useRef(false);
   const [featured, setFeatured] = useState(false);
   const [breaking, setBreaking] = useState(false);
-  // SEO index tier: FLAGSHIP (crawl priority) / STANDARD / BRIEF (noindex,
-  // out of sitemaps - diary items). Auto-set on ingest; editors override here.
-  const [indexTier, setIndexTier] = useState<"FLAGSHIP" | "STANDARD" | "BRIEF">("STANDARD");
+  // Google index tier. AUTO lets the rule in packages/db/src/index-tier.ts
+  // decide on every save; the other three are an editor's explicit choice and
+  // stick. This must default to AUTO: while it defaulted to STANDARD, every
+  // save overwrote the rule and nothing was classified for three months.
+  const [indexTier, setIndexTier] = useState<IndexTierChoice>("AUTO");
+  // What the rule decided last time, shown next to AUTO.
+  const [storedTier, setStoredTier] = useState<string | null>(null);
   const [language, setLanguage] = useState("TELUGU");
   const [tagsInput, setTagsInput] = useState("");
   const [scheduledAt, setScheduledAt] = useState("");
@@ -565,7 +576,9 @@ export default function ContentEditorPage() {
       setStatus(row.status || "DRAFT");
       setFeatured(!!row.featured);
       setBreaking(!!(row as any).breaking);
-      setIndexTier(((row as any).indexTier as "FLAGSHIP" | "STANDARD" | "BRIEF") || "STANDARD");
+      const initialTier = tierChoice(row);
+      setIndexTier(initialTier);
+      setStoredTier((row as any).indexTier ?? null);
       setLanguage(row.language || "TELUGU");
       setSourceUrl(row.sourceUrl || "");
       const initialScheduledAt = formatScheduledForInput(row.scheduledAt);
@@ -606,7 +619,7 @@ export default function ContentEditorPage() {
         status: row.status || "DRAFT",
         featured: !!row.featured,
         breaking: !!(row as any).breaking,
-        indexTier: ((row as any).indexTier as string) || "STANDARD",
+        indexTier: initialTier,
         language: row.language || "TELUGU",
         sourceUrl: row.sourceUrl || "",
         scheduledAt: initialScheduledAt,
@@ -1416,16 +1429,22 @@ export default function ContentEditorPage() {
               {type === "ARTICLE" && (
                 <div className="space-y-1.5">
                   <Label htmlFor="index-tier">Google index tier</Label>
-                  <Select value={indexTier} onValueChange={(v) => setIndexTier(v as "FLAGSHIP" | "STANDARD" | "BRIEF")}>
+                  <Select value={indexTier} onValueChange={(v) => setIndexTier(v as IndexTierChoice)}>
                     <SelectTrigger id="index-tier">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
+                      <SelectItem value="AUTO">Auto — decided by section, place and headline</SelectItem>
                       <SelectItem value="FLAGSHIP">🏆 Flagship — researched original, crawl priority</SelectItem>
                       <SelectItem value="STANDARD">Standard — indexed normally</SelectItem>
                       <SelectItem value="BRIEF">Brief — readers only, hidden from Google</SelectItem>
                     </SelectContent>
                   </Select>
+                  {indexTier === "AUTO" && storedTier && (
+                    <p className="text-xs text-muted-foreground">
+                      {storedTier === "BRIEF" ? "Now: readers only, hidden from Google" : "Now: offered to Google"}
+                    </p>
+                  )}
                 </div>
               )}
             </Section>

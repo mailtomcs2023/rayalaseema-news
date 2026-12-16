@@ -18,9 +18,10 @@ import { rehostDataUrlFields, rehostBodyImages } from "@/lib/rehost-data-url";
 import { ensureBlobHosted } from "@/lib/blob";
 import { requireKyc } from "@/lib/kyc-guard";
 import { logAudit } from "@/lib/audit";
-import { pingWebRevalidate } from "@/lib/revalidate-web";
+import { afterPublish } from "@/lib/after-publish";
 import { sanitizeSlug } from "@/lib/slug";
 import { resolveDeskId } from "@/lib/desk-resolver";
+import { indexTierFor } from "@/lib/index-tier";
 
 const VALID_TYPES = Object.values(ContentType) as string[];
 
@@ -336,6 +337,12 @@ export async function POST(req: NextRequest) {
     // loop could leave a half-tagged article on disk if the DB blipped
     // mid-loop (silent corruption - the worst kind).
     const slugify = (s: string) => s.toLowerCase().trim().replace(/[^\w\s-]/g, "").replace(/\s+/g, "-").substring(0, 80);
+    const tier = await indexTierFor(indexTier, {
+      type,
+      title: title.trim(),
+      categoryId,
+      constituencyId,
+    });
     const content = await prisma.$transaction(async (tx) => {
       const created = await tx.content.create({
         data: {
@@ -353,7 +360,7 @@ export async function POST(req: NextRequest) {
           status: finalStatus as any,
           featured: featured ?? false,
           breaking: breaking ?? false,
-          indexTier: indexTier ?? "STANDARD",
+          ...tier,
           language: "TELUGU",
           sourceUrl: sourceUrl?.trim() || null,
           needsPibApproval: needsPibApproval ?? false,
@@ -412,9 +419,7 @@ export async function POST(req: NextRequest) {
       req,
     });
 
-    // Created directly as PUBLISHED - refresh the public homepage so it shows
-    // up immediately instead of after the page's ISR TTL.
-    if (finalStatus === "PUBLISHED") pingWebRevalidate();
+    if (finalStatus === "PUBLISHED") void afterPublish(content.id);
 
     return NextResponse.json(content, { status: 201 });
   } catch (error) {

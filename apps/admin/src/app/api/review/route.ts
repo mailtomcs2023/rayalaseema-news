@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@rayalaseema/db";
 import { requireAuth, isAuthError, apiError } from "@/lib/api-utils";
 import { pickLeastLoadedReviewer } from "@/lib/reviewer-assignment";
+import { afterPublish } from "@/lib/after-publish";
 
 // ============ /api/review ============
 // Editorial review queue. Reads + writes the unified `Content` table.
@@ -368,6 +369,8 @@ export async function POST(req: NextRequest) {
 
       return { newStatus: transition.newStatus };
     });
+
+    if (action === "publish") void afterPublish(articleId);
 
     return NextResponse.json({ success: true, ...result });
   } catch (e: any) {

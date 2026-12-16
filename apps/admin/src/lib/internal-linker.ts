@@ -1,12 +1,11 @@
 // Spec #4 G3 (#233) - internal-link automation on publish.
 //
-// Inserts up to two contextual internal links into the article body HTML:
-//   1) First mention of the primary district name → /district/<slug>
-//   2) First mention of the primary constituency name → /constituency/<slug>
+// Inserts up to four contextual internal links into the article body HTML:
+//   1) First mention of the story's constituency and district → their hubs
+//   2) First mention of up to two of its topics → the newest related story
 //
-// Idempotent: only mutates the HTML if the target name appears unlinked.
-// Skip if the body already contains a link to the same URL. Returns the
-// (possibly-unchanged) body string.
+// Idempotent: only mutates the HTML if the target name appears unlinked, and
+// skips a target the body already links to.
 //
 // Purpose: builds hub→article internal-link graph so hub pages accumulate
 // authority + orphan articles get discovered via the hub crawl path.
@@ -14,6 +13,7 @@
 // move PageRank from heavy hubs to long-tail articles.
 
 import { prisma, isJunkTagSlug } from "@rayalaseema/db";
+import { wholeWord } from "@rayalaseema/nlp";
 
 // 2 geo hub links + up to 2 topic anchor links (2026-08-25 - articles had
 // no contextual anchor-text links beyond the geo pair; owner report).
@@ -34,9 +34,10 @@ function escapeRegex(s: string): string {
 /**
  * Replace the FIRST plain-text occurrence of `name` or `nameEn` in the HTML
  * body with a link. Skip text inside existing <a> tags + inside attributes.
+ * Whole words only, so a link never starts in the middle of a Telugu word.
  * Conservative: returns the original body if no safe insertion point found.
  */
-function insertFirstLink(body: string, target: LinkTarget): { body: string; changed: boolean } {
+export function insertFirstLink(body: string, target: LinkTarget): { body: string; changed: boolean } {
   // Already linked to this href? Skip.
   if (new RegExp(`href=["']${escapeRegex(target.href)}["']`).test(body)) {
     return { body, changed: false };
@@ -47,10 +48,7 @@ function insertFirstLink(body: string, target: LinkTarget): { body: string; chan
   const variants = [target.nameEn, target.name].filter(Boolean).filter((v) => v.length >= 3);
   if (variants.length === 0) return { body, changed: false };
 
-  // Build alternation regex for either variant; capture which one matched.
-  const isAscii = (s: string) => /^[\x00-\x7f]+$/.test(s);
-  const parts = variants.map((v) => isAscii(v) ? `\\b${escapeRegex(v)}\\b` : escapeRegex(v));
-  const re = new RegExp(`(${parts.join("|")})`, isAscii(variants[0]) ? "i" : "");
+  const re = new RegExp(variants.map(wholeWord).join("|"), "i");
 
   // Split on tags so we don't insert inside tag attributes or anchor blocks.
   const segments = body.split(/(<a\b[\s\S]*?<\/a>|<[^>]+>)/);
@@ -73,56 +71,43 @@ function insertFirstLink(body: string, target: LinkTarget): { body: string; chan
 }
 
 /**
- * Insert up to MAX_INSERTIONS internal links into the article body. Picks
- * primary-constituency + primary-district from the article's
- * ContentLocation rows.
+ * Insert up to MAX_INSERTIONS internal links into the article body.
  *
  * Returns the new body string. If nothing changed, returns the input
  * unchanged (caller can no-op the DB write).
  */
 export async function injectInternalLinks(contentId: string, currentBody: string): Promise<string> {
   if (!currentBody) return currentBody;
-  const primary = await prisma.contentLocation.findFirst({
-    where: { contentId, primary: true },
-    select: { locationId: true, locationType: true },
-  });
-  if (!primary) return currentBody;
-
-  const targets: LinkTarget[] = [];
-
-  if (primary.locationType === "CONSTITUENCY") {
-    const c = await prisma.constituency.findUnique({
-      where: { id: primary.locationId },
-      select: { slug: true, name: true, nameEn: true, district: { select: { slug: true, name: true, nameEn: true } } },
-    });
-    if (c) {
-      // Canonical hub URLs (2026-08-25): /district/<slug> and
-      // /constituency/<slug> both 301 now - injecting them made every
-      // in-body internal link a redirect hop.
-      targets.push({ name: c.name, nameEn: c.nameEn.replace(/\s*\(.+\)\s*$/, "").trim(), href: `/${c.district.slug}/${c.slug}` });
-      targets.push({ name: c.district.name, nameEn: c.district.nameEn, href: `/${c.district.slug}` });
-    }
-  } else if (primary.locationType === "MANDAL") {
-    const m = await prisma.mandal.findUnique({
-      where: { id: primary.locationId },
-      select: {
-        slug: true, name: true, nameEn: true,
-        constituency: { select: { slug: true, name: true, nameEn: true, district: { select: { slug: true, name: true, nameEn: true } } } },
+  const story = await prisma.content.findUnique({
+    where: { id: contentId },
+    select: {
+      constituency: {
+        select: { slug: true, name: true, nameEn: true, district: { select: { slug: true, name: true, nameEn: true } } },
       },
+      locations: { where: { primary: true, locationType: "DISTRICT" }, select: { locationId: true } },
+    },
+  });
+  if (!story) return currentBody;
+
+  // The constituency the story is filed under, which an editor may have chosen;
+  // failing that, the district it names. Canonical hub URLs only: the old
+  // /district/<slug> and /constituency/<slug> forms redirect.
+  const { constituency } = story;
+  const district = constituency?.district ?? (story.locations[0]
+    ? await prisma.district.findUnique({
+        where: { id: story.locations[0].locationId },
+        select: { slug: true, name: true, nameEn: true },
+      })
+    : null);
+  const targets: LinkTarget[] = [];
+  if (constituency) {
+    targets.push({
+      name: constituency.name,
+      nameEn: constituency.nameEn.replace(/\s*\(.+\)\s*$/, "").trim(),
+      href: `/${constituency.district.slug}/${constituency.slug}`,
     });
-    if (m) {
-      targets.push({ name: m.constituency.name, nameEn: m.constituency.nameEn.replace(/\s*\(.+\)\s*$/, "").trim(), href: `/${m.constituency.district.slug}/${m.constituency.slug}` });
-      targets.push({ name: m.constituency.district.name, nameEn: m.constituency.district.nameEn, href: `/${m.constituency.district.slug}` });
-    }
-  } else if (primary.locationType === "DISTRICT") {
-    const d = await prisma.district.findUnique({
-      where: { id: primary.locationId },
-      select: { slug: true, name: true, nameEn: true },
-    });
-    if (d) {
-      targets.push({ name: d.name, nameEn: d.nameEn, href: `/${d.slug}` });
-    }
   }
+  if (district) targets.push({ name: district.name, nameEn: district.nameEn, href: `/${district.slug}` });
 
   // Topic anchor links: the article's own approved, index-worthy tags,
   // most-covered first. Same gates as isTagIndexable (approved, real kind,

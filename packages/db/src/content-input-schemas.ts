@@ -7,6 +7,7 @@
 // them too - same source of truth.
 import { z } from "zod";
 import { ContentType } from "@prisma/client";
+import { INDEX_TIER_CHOICES } from "./index-tier";
 
 // Reasonable upper bounds - too generous and we let a runaway body through,
 // too tight and we reject legitimate long-form articles. These are calibrated
@@ -59,7 +60,8 @@ const contentCommonShape = {
   status: z.enum(STATUS_VALUES).optional(),
   featured: z.boolean().optional(),
   breaking: z.boolean().optional(),
-  indexTier: z.enum(["FLAGSHIP", "STANDARD", "BRIEF"]).optional(),
+  // AUTO (or omitted) = follow the rule; anything else is an editor's choice.
+  indexTier: z.enum(INDEX_TIER_CHOICES).optional(),
   language: z.enum(LANGUAGE_VALUES).optional(),
   sourceUrl: z.string().trim().max(URL_MAX).optional().nullable(),
   scheduledAt: z.string().datetime({ offset: true }).optional().nullable()

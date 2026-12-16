@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma, deriveIndexTier } from "@rayalaseema/db";
-import { pingWebSub } from "@/lib/indexnow";
+import { afterPublish } from "@/lib/after-publish";
 import { requireAuth, isAuthError, apiError } from "@/lib/api-utils";
 import { buildSlugFromTitle, sanitizeSlug } from "@/lib/slug";
 import { uploadImageFromUrl } from "@/lib/blob";
@@ -233,7 +233,7 @@ export async function POST(req: NextRequest) {
         // Create Content row (Spec #1 #109). type=ARTICLE preserves prior
         // behaviour - auto-fetched wire stories are always articles, never
         // videos/reels/etc.
-        await prisma.content.create({
+        const story = await prisma.content.create({
           data: {
             type: "ARTICLE",
             title: translated.title || news.title,
@@ -252,6 +252,7 @@ export async function POST(req: NextRequest) {
             publishedAt: articleStatus === "PUBLISHED" ? new Date() : null,
           },
         });
+        if (articleStatus === "PUBLISHED") void afterPublish(story.id);
         if (news.link) existingSourceSet.add(news.link);
         created++;
         results.push({ category: cat.nameEn, title: translated.title, image: !!news.image_url, status: articleStatus.toLowerCase() });
@@ -261,11 +262,6 @@ export async function POST(req: NextRequest) {
     }
 
     results.push({ category: cat.nameEn, slug: cat.slug, existing, needed, created, status: "done" });
-  }
-
-  // One WebSub ping for the whole batch - the hub re-fetches the feed once.
-  if (articleStatus === "PUBLISHED" && results.some((r) => r.status === "published")) {
-    void pingWebSub();
   }
 
   return NextResponse.json({
