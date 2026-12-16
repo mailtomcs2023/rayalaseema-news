@@ -181,7 +181,7 @@ export default async function RootLayout({
   const sameAs = [
     config.facebook_url, config.twitter_url, config.youtube_url,
     config.instagram_url, config.threads_url, config.linkedin_url,
-    config.whatsapp_channel_url,
+    config.whatsapp_channel_url, config.telegram_url,
   ].filter((u): u is string => Boolean(u));
   const orgLd = buildNewsMediaOrganizationSchema({
     publisher: {

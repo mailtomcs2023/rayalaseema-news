@@ -14,6 +14,10 @@ import { pingWebRevalidate } from "@/lib/revalidate-web";
 import { tagContentLocations } from "@/lib/location-ner-hook";
 import { tagContentEntities } from "@/lib/tag-ner-hook";
 import { injectInternalLinks } from "@/lib/internal-linker";
+import { articlePath } from "@/lib/article-path";
+import { postStoryToTelegram } from "@/lib/telegram";
+
+const SITE_URL = process.env.SITE_URL || "https://rayalaseemanews.com";
 
 export async function afterPublish(contentId: string): Promise<void> {
   const story = await prisma.content
@@ -35,6 +39,7 @@ export async function afterPublish(contentId: string): Promise<void> {
     },
     tier: async () => applyTierPlan(prisma, planTierChanges(await loadTierRows(prisma, { id: contentId }))),
     announce: () => announce(contentId),
+    telegram: () => postStoryToTelegram(prisma, contentId, { siteUrl: SITE_URL }),
   };
   for (const [name, step] of Object.entries(steps)) {
     try {
@@ -43,17 +48,6 @@ export async function afterPublish(contentId: string): Promise<void> {
       console.warn(`[after-publish] ${name} failed for ${contentId} (non-fatal):`, (err as Error).message);
     }
   }
-}
-
-/** The story's address, the same way articleHref() builds it in apps/web. */
-function articlePath(slug: string, district?: string, constituency?: string, category?: string): string {
-  if (district && constituency) {
-    // A constituency with its district's name collapses to one segment.
-    return district === constituency
-      ? `/telugu-news/${district}/${slug}`
-      : `/telugu-news/${district}/${constituency}/${slug}`;
-  }
-  return category ? `/telugu-news/${category}/${slug}` : `/telugu-news/${slug}`;
 }
 
 /** Tell search engines about the story and refresh the pages that list it. */
@@ -77,7 +71,7 @@ async function announce(contentId: string): Promise<void> {
     .format(row.publishedAt ?? new Date())
     .slice(0, 7);
   const paths = [
-    articlePath(row.slug, district, constituency, category),
+    articlePath({ ...row, slug: row.slug }),
     "/",
     ...(district ? [`/${district}`, `/${district}/${constituency}`] : []),
     ...(category ? [`/${category}`] : []),
@@ -87,9 +81,8 @@ async function announce(contentId: string): Promise<void> {
 
   // BRIEF stories carry noindex, so there is nothing to announce.
   if (row.indexTier === "BRIEF") return;
-  const siteUrl = process.env.SITE_URL || "https://rayalaseemanews.com";
   await Promise.all([
-    pingIndexNow([...paths.map((p) => `${siteUrl}${p === "/" ? "" : p}`), `${siteUrl}/news-sitemap.xml`]),
+    pingIndexNow([...paths.map((p) => `${SITE_URL}${p === "/" ? "" : p}`), `${SITE_URL}/news-sitemap.xml`]),
     pingWebSub(),
   ]);
 }
