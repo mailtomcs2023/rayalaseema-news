@@ -6,8 +6,12 @@ import { SiteFooter } from "@/components/site-footer";
 import { getSiteConfig } from "@/lib/db-queries";
 import { articleHref } from "@/lib/article-href";
 
+const SITE_URL = process.env.SITE_URL || "https://rayalaseemanews.com";
+
 export const metadata: Metadata = {
   title: "సినిమా",
+  // One page for Google; the ?tab= views are the same stories filtered.
+  alternates: { canonical: `${SITE_URL}/cinema` },
   description:
     "టాలీవుడ్, బాలీవుడ్, హాలీవుడ్ సినిమా వార్తలు, మూవీ రివ్యూలు, రేటింగ్‌లు - రాయలసీమ న్యూస్.",
 };

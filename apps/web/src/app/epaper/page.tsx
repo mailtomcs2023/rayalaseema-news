@@ -20,8 +20,11 @@ export async function generateMetadata(): Promise<Metadata> {
     select: { pages: { where: { pageNumber: 1 }, select: { imageUrl: true }, take: 1 } },
   }).catch(() => null);
   const front = latest?.pages[0]?.imageUrl;
+  const siteUrl = process.env.SITE_URL || "https://rayalaseemanews.com";
   return {
     title: "ఈ-పేపర్",
+    // Every ?date= and ?edition= view, and the e-paper subdomain, is this page.
+    alternates: { canonical: `${siteUrl}/epaper` },
     description: "రాయలసీమ న్యూస్ ఈ-పేపర్ - ప్రధాన + జిల్లా ఎడిషన్లు.",
     ...(front ? { openGraph: { images: [front] }, twitter: { card: "summary_large_image", images: [front] } } : {}),
   };
