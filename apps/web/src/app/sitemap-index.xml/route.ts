@@ -1,47 +1,57 @@
-// Spec #4 D1 (#214) - /sitemap-index.xml, the single submission point for
-// GSC + Bing. Robots.txt points here and nowhere else.
+// /sitemap-index.xml - one entry per sitemap file.
 //
-// References:
-//   - /sitemap-sections.xml   hubs, video pages and trust pages
-//   - /sitemap-YYYY-MM.xml    one shard per article publish month (IST)
-//   - /news-sitemap.xml       Google News spec, last 48h only
-//   - /video-sitemap.xml      Google video extension
-//   - /rss/all.xml            aggregator pickup
+//   /sitemap-sections.xml   hubs, videos and trust pages
+//   /sitemap-YYYY-MM.xml    one file per article publish month (IST)
+//   /news-sitemap.xml       Google News spec, last 48h only
+//   /video-sitemap.xml      Google video extension
 //
-// The lastmod values here are the entire point of the split. Previously every
-// child was stamped with `new Date()` on each request, which told Google that
-// all ~4,000 URLs had changed every single time it read the index - so it had
-// no signal about what was actually new, and re-crawled indiscriminately.
-// Now each month shard reports the newest publish time inside it, which for a
-// month that has ended can never change again. Google reads an archive shard
-// once, sees a frozen lastmod thereafter, and spends its crawl budget on the
-// current month instead.
+// The same files are also named one by one in robots.txt; see
+// lib/sitemap-children.ts for why the index alone was not enough.
+//
+// Not listed here: the RSS feed (a feed, not a sitemap file - Google gets it
+// through its own submission and WebSub) and the auto-generated web stories
+// (copies of articles that already have their own URL).
+//
+// Every <lastmod> is the time something in that file really changed. Stamping
+// "now" on each request told Google everything had changed on every read, which
+// teaches it to ignore the field.
 
+import { prisma } from "@rayalaseema/db";
 import { listArticleMonths } from "@/lib/sitemap-months";
+import { sitemapFiles } from "@/lib/sitemap-children";
 
-// Shorter than the old 3600: the index must reflect a new month shard, and a
-// bumped current-month lastmod, without an hour's delay.
+// The index must reflect a new month, and a bumped current-month lastmod,
+// without an hour's delay.
 export const revalidate = 300;
 
 export async function GET() {
   const siteUrl = process.env.SITE_URL || "https://rayalaseemanews.com";
-  const now = new Date().toISOString();
 
-  const months = await listArticleMonths();
+  const [months, newestVideo] = await Promise.all([
+    listArticleMonths(),
+    prisma.content.aggregate({
+      where: { type: { in: ["VIDEO", "REEL"] }, status: "PUBLISHED", deletedAt: null },
+      _max: { publishedAt: true },
+    }),
+  ]);
 
-  const sitemaps: { loc: string; lastmod: string }[] = [
-    { loc: `${siteUrl}/sitemap-sections.xml`, lastmod: now },
-    // Newest month first so a crawler reading top-down hits fresh content first.
-    ...months.map((m) => ({ loc: `${siteUrl}/sitemap-${m.month}.xml`, lastmod: m.lastmod })),
-    { loc: `${siteUrl}/news-sitemap.xml`, lastmod: now },
-    { loc: `${siteUrl}/story-sitemap.xml`, lastmod: now },
-    { loc: `${siteUrl}/video-sitemap.xml`, lastmod: now },
-    { loc: `${siteUrl}/rss/all.xml`, lastmod: now },
-  ];
+  const lastmodByMonth = new Map(months.map((m) => [m.month, m.lastmod]));
+  const newestArticle = months[0]?.lastmod;
+  const lastmodFor = (file: string): string | undefined => {
+    const month = file.match(/\/sitemap-(\d{4}-\d{2})\.xml$/)?.[1];
+    if (month) return lastmodByMonth.get(month);
+    if (file.endsWith("/video-sitemap.xml")) return newestVideo._max.publishedAt?.toISOString();
+    return newestArticle;
+  };
+
+  const entries = sitemapFiles(siteUrl, months.map((m) => m.month)).map((file) => {
+    const lastmod = lastmodFor(file);
+    return `  <sitemap><loc>${file}</loc>${lastmod ? `<lastmod>${lastmod}</lastmod>` : ""}</sitemap>`;
+  });
 
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${sitemaps.map((s) => `  <sitemap><loc>${s.loc}</loc><lastmod>${s.lastmod}</lastmod></sitemap>`).join("\n")}
+${entries.join("\n")}
 </sitemapindex>`;
 
   return new Response(xml, {

@@ -19,7 +19,7 @@ import { buildBreadcrumbListSchema, stringifyJsonLd } from "@rayalaseema/seo-sch
 import { categoryHref } from "@/lib/category-href";
 import { SectionHub } from "@/lib/section-hub";
 import { OlderStoriesLink } from "@/components/older-stories-link";
-import { HUB_PAGE_SIZE, categoryWhere, getHubPageCount } from "@/lib/hub-pagination";
+import { HUB_PAGE_SIZE, categoryWhere, getHubIndexStats, getHubPageCount } from "@/lib/hub-pagination";
 import { metaTitle, metaDescription } from "@/lib/meta-text";
 
 function siteUrl(): string {
@@ -35,6 +35,7 @@ export async function buildCategoryMetadata(slug: string): Promise<Metadata> {
   // - one thin line - so the template now writes a full one from what the
   // category actually is. cat.description still wins when the admin set it.
   const nameEn = cat.nameEn || cat.name;
+  const { indexable } = await getHubIndexStats(categoryWhere(cat.id));
   return {
     // absolute - metaTitle() handles the suffix; the root template must not
     // append a second one.
@@ -44,6 +45,9 @@ export async function buildCategoryMetadata(slug: string): Promise<Metadata> {
         `${cat.name} (${nameEn}) తాజా వార్తలు, విశ్లేషణలు, ప్రత్యేక కథనాలు. Latest ${nameEn} news in Telugu from Rayalaseema News - రాయలసీమ న్యూస్.`,
     ),
     alternates: { canonical: url },
+    // A section with almost no stories stays out of Google until it has some.
+    // When it qualifies, the site-wide default in app/layout.tsx applies.
+    ...(indexable ? {} : { robots: { index: false, follow: true } }),
     openGraph: {
       title: cat.name,
       url,

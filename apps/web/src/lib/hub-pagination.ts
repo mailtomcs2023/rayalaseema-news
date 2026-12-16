@@ -33,6 +33,26 @@ export type HubArticle = Prisma.ContentGetPayload<{ select: typeof HUB_ARTICLE_S
 
 const BASE = { type: "ARTICLE", status: "PUBLISHED", deletedAt: null } as const;
 
+/** Stories Google is allowed to index (BRIEF stories are noindex). */
+export const INDEXABLE_ARTICLE = { ...BASE, indexTier: { not: "BRIEF" } } satisfies Prisma.ContentWhereInput;
+
+/** A hub is offered to Google once it lists this many indexable stories. Below
+ *  that it is a heading and a "coming soon" note, which Google files as thin. */
+export const MIN_HUB_ARTICLES = 5;
+
+/** Whether a hub is worth indexing, and when it last gained a story. The page's
+ *  robots tag and the section sitemap both use this, so they cannot disagree. */
+export async function getHubIndexStats(
+  where: Prisma.ContentWhereInput,
+): Promise<{ indexable: boolean; newest: Date | null }> {
+  const { _count, _max } = await prisma.content.aggregate({
+    where: { AND: [where, INDEXABLE_ARTICLE] },
+    _count: { _all: true },
+    _max: { publishedAt: true },
+  });
+  return { indexable: _count._all >= MIN_HUB_ARTICLES, newest: _max.publishedAt };
+}
+
 /** Category hub: primary categoryId, mirroring CategoryHubView. */
 export function categoryWhere(categoryId: string): Prisma.ContentWhereInput {
   return { ...BASE, categoryId };
@@ -97,7 +117,7 @@ export async function getHubPage(
 }
 
 /** Total page count for a hub, used to decide whether page 1 shows an
- *  "older stories" link and to enumerate pages in the sitemap. */
+ *  "older stories" link. */
 export async function getHubPageCount(where: Prisma.ContentWhereInput, pageSize: number): Promise<number> {
   const total = await prisma.content.count({ where });
   return Math.max(1, Math.ceil(total / pageSize));
