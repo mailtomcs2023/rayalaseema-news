@@ -29,7 +29,9 @@ export async function afterPublish(contentId: string): Promise<void> {
     topics: () => tagContentEntities(contentId),
     links: async () => {
       const body = await injectInternalLinks(contentId, story.body ?? "");
-      if (body !== (story.body ?? "")) await prisma.content.update({ where: { id: contentId }, data: { body } });
+      if (body === (story.body ?? "")) return;
+      // Matching on the old text keeps a save the desk made in the meantime.
+      await prisma.content.updateMany({ where: { id: contentId, body: story.body }, data: { body } });
     },
     tier: async () => applyTierPlan(prisma, planTierChanges(await loadTierRows(prisma, { id: contentId }))),
     announce: () => announce(contentId),
