@@ -2,11 +2,12 @@
 //
 // Dictionary-based matcher against a gazetteer of tagged entities (people,
 // orgs, etc). Same structure/conventions as location-ner.ts: strip HTML,
-// scan title+body, band confidence by offset, whole-word match for English
-// variants, substring match for Telugu variants. Portable / Prisma-free -
-// caller passes gazetteer data in and writes results out.
+// scan title+body, band confidence by offset, whole-word match in both scripts
+// (see ./telugu). Portable / Prisma-free - caller passes gazetteer data in and
+// writes results out.
 
 import type { Confidence } from "./types";
+import { stripHtml, wholeWord } from "./telugu";
 
 export interface EntityEntry {
   tagId: string;
@@ -28,10 +29,6 @@ interface DetectArgs {
   gazetteer: EntityEntry[];
 }
 
-function stripHtml(s: string): string {
-  return s.replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
-}
-
 function bandConfidence(offset: number, titleLen: number): Confidence {
   if (offset < titleLen + 100) return "HIGH";
   if (offset < titleLen + 600) return "MEDIUM";
@@ -44,22 +41,15 @@ function bestConfidence(a: Confidence, b: Confidence): Confidence {
   return "LOW";
 }
 
-/**
- * Find all matches for one entity's name forms inside `haystack`.
- * Whole-word for English (\b on either side), substring for Telugu.
- */
-function findMatches(haystack: string, entry: EntityEntry): { firstOffset: number; occurrences: number; matched: string } | null {
+/** Find all whole-word matches for one entity's name forms inside `haystack`. */
+function findMatches(haystack: string, lowered: string, entry: EntityEntry): { firstOffset: number; occurrences: number; matched: string } | null {
   const variants = [entry.name, entry.nameEn, ...entry.aliases.map((a) => a.alias)].filter(Boolean) as string[];
   let firstOffset = Infinity;
   let occurrences = 0;
   let matched = "";
   for (const v of variants) {
-    if (!v || v.length < 3) continue;
-    const isEnglish = /^[\x00-\x7f]+$/.test(v);
-    const re = isEnglish
-      ? new RegExp(`\\b${v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "gi")
-      : new RegExp(v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g");
-    const matches = [...haystack.matchAll(re)];
+    if (v.length < 3 || !lowered.includes(v.toLowerCase())) continue;
+    const matches = [...haystack.matchAll(new RegExp(wholeWord(v), "gi"))];
     if (matches.length > 0) {
       occurrences += matches.length;
       const firstHere = matches[0].index ?? Infinity;
@@ -81,6 +71,7 @@ export function detectEntities(args: DetectArgs): EntityMention[] {
   const title = (args.title || "").trim();
   const body = stripHtml(args.body || "");
   const haystack = `${title} \n ${body}`;
+  const lowered = haystack.toLowerCase();
   const titleLen = title.length + 3;
 
   // Merge by tagId: multiple gazetteer entries (or repeated aliases) can
@@ -88,7 +79,7 @@ export function detectEntities(args: DetectArgs): EntityMention[] {
   // summed occurrences, and the earliest offset for final sort order.
   const merged = new Map<string, { mention: EntityMention; offset: number }>();
   for (const entry of args.gazetteer) {
-    const hit = findMatches(haystack, entry);
+    const hit = findMatches(haystack, lowered, entry);
     if (!hit) continue;
     const confidence = bandConfidence(hit.firstOffset, titleLen);
     const prev = merged.get(entry.tagId);
