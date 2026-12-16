@@ -5,6 +5,7 @@
 //
 //   publish-scheduled      every 60 s
 //   video-iq               every 120 s   (Video IQ stage worker)
+//   index-tier             every 120 s   (which new stories Google is offered)
 //   trending-poll          every 15 min  (competitor RSS)
 //   horoscope, fetch-precious-metals   daily, first tick after 05:30 IST
 const BASE = process.env.CRON_BASE_URL || "http://127.0.0.1:3001";
@@ -16,6 +17,7 @@ const DAILY_AFTER_MINUTES = 5 * 60 + 30; // 05:30 IST
 const INTERVAL: Record<string, number> = {
   "publish-scheduled": 60_000,
   "video-iq": 120_000,
+  "index-tier": 120_000,
   "trending-poll": 15 * 60_000,
   "channel-sync": 30 * 60_000, // our own catalog for /youtube (~12 units per run)
 };

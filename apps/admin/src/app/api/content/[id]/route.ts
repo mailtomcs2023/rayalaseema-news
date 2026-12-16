@@ -17,84 +17,10 @@ import { requireKyc } from "@/lib/kyc-guard";
 import { logAudit, diffSummary } from "@/lib/audit";
 import { buildSlugFromTitle, isPlaceholderSlug, sanitizeSlug } from "@/lib/slug";
 import { resolveDeskId } from "@/lib/desk-resolver";
+import { indexTierFor } from "@/lib/index-tier";
 import { pickLeastLoadedReviewer } from "@/lib/reviewer-assignment";
-import { pingIndexNow, pingWebSub } from "@/lib/indexnow";
-import { pingWebRevalidate } from "@/lib/revalidate-web";
-import { tagContentLocations } from "@/lib/location-ner-hook";
+import { afterPublish } from "@/lib/after-publish";
 import { tagContentEntities } from "@/lib/tag-ner-hook";
-import { injectInternalLinks } from "@/lib/internal-linker";
-
-// Build the canonical article URL the same way articleHref() does in apps/web.
-// Kept inline here so admin doesn't take a cross-app import.
-//
-// This previously emitted /<district>/<constituency>/<slug>-<id8> and
-// /news/<slug>-<id8>. Neither is a real URL any more: canonical articles live
-// under /telugu-news/... with NO id suffix. Every IndexNow submission and every
-// ISR revalidation was therefore aimed at a path that 404s or 301s - which is
-// worse than useless, because it teaches Bing that our submitted URLs are junk.
-function buildArticlePath(
-  slug: string,
-  districtSlug: string | null,
-  constituencySlug: string | null,
-  categorySlug: string | null,
-): string {
-  if (districtSlug && constituencySlug) {
-    // Eponymous district-HQ constituency collapses to one segment, exactly as
-    // articleHref() does, otherwise the URL 301s to the collapsed form.
-    if (districtSlug === constituencySlug) return `/telugu-news/${districtSlug}/${slug}`;
-    return `/telugu-news/${districtSlug}/${constituencySlug}/${slug}`;
-  }
-  if (categorySlug) return `/telugu-news/${categorySlug}/${slug}`;
-  return `/telugu-news/${slug}`;
-}
-
-async function pingArticlePublish(contentId: string, slug: string) {
-  try {
-    const row = await prisma.content.findUnique({
-      where: { id: contentId },
-      select: {
-        id: true,
-        publishedAt: true,
-        category: { select: { slug: true } },
-        constituency: { select: { slug: true, district: { select: { slug: true } } } },
-      },
-    });
-    const siteUrl = process.env.SITE_URL || "https://rayalaseemanews.com";
-    const districtSlug = row?.constituency?.district.slug ?? null;
-    const constituencySlug = row?.constituency?.slug ?? null;
-    const categorySlug = row?.category?.slug ?? null;
-    const articlePath = buildArticlePath(slug, districtSlug, constituencySlug, categorySlug);
-
-    // Hub slugs are bare-root now (/kurnool, /business); /district/<slug> and
-    // /constituency/<slug> both 301, so submitting them wasted the ping.
-    const paths = [articlePath, "/"];
-    if (districtSlug) paths.push(`/${districtSlug}`);
-    if (constituencySlug && districtSlug) paths.push(`/${districtSlug}/${constituencySlug}`);
-    if (categorySlug) paths.push(`/${categorySlug}`);
-    // The month archive page that now permanently holds this article.
-    const stamp = row?.publishedAt ?? new Date();
-    const month = new Intl.DateTimeFormat("en-CA", {
-      timeZone: "Asia/Kolkata",
-      year: "numeric",
-      month: "2-digit",
-    })
-      .format(stamp)
-      .slice(0, 7);
-    paths.push(`/archive/${month}`);
-
-    await pingIndexNow([...paths.map((p) => `${siteUrl}${p === "/" ? "" : p}`), `${siteUrl}/news-sitemap.xml`]);
-
-    // WebSub push so Google fetches the RSS feed now instead of on its next
-    // poll - the only push channel Google honors for content freshness.
-    void pingWebSub();
-
-    // Bust apps/web's ISR page cache for the pages that surface this article so
-    // it appears immediately rather than after the page's TTL.
-    pingWebRevalidate(paths);
-  } catch (err) {
-    console.warn("[content publish] IndexNow ping failed (non-fatal):", (err as Error).message);
-  }
-}
 
 // GET - single content row with relations the editor needs (category,
 // author, tags). Returns 404 if not found.
@@ -169,7 +95,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     const data: any = {};
     const UPDATABLE = [
       "title", "slug", "summary", "body", "categoryId", "featuredImage",
-      "payload", "status", "featured", "breaking", "indexTier", "constituencyId", "deskId",
+      "payload", "status", "featured", "breaking", "constituencyId", "deskId",
       "sourceUrl", "needsPibApproval",
     ] as const;
     for (const key of UPDATABLE) {
@@ -260,12 +186,25 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
         type: true, title: true, slug: true, summary: true, body: true,
         featuredImage: true, categoryId: true, status: true, payload: true,
         needsPibApproval: true, pibApprovedAt: true, authorId: true,
+        constituencyId: true,
       },
     });
     if (!current) return NextResponse.json({ error: "Not found" }, { status: 404 });
     // REPORTERs may only edit their own rows.
     if (session.user.role === "REPORTER" && current.authorId !== session.user.id) {
       return NextResponse.json({ error: "Not found" }, { status: 404 });
+    }
+
+    // Google index tier. Only touched when the client sends the field, so a
+    // partial update (reporter app, scripts) never resets an editor's choice.
+    if (body.indexTier !== undefined) {
+      Object.assign(data, await indexTierFor(body.indexTier, {
+        id,
+        type: current.type,
+        title: data.title ?? current.title,
+        categoryId: data.categoryId !== undefined ? data.categoryId : current.categoryId,
+        constituencyId: data.constituencyId !== undefined ? data.constituencyId : current.constituencyId,
+      }));
     }
 
     // Re-validate payload if changed.
@@ -480,34 +419,8 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       req,
     });
 
-    // Spec #4 D5 (#218) - fire-and-forget IndexNow ping on publish so Bing /
-    // Yandex / Naver pick up the new URL in minutes. Hub URLs also re-ping
-    // so their article-list freshens. Failure is non-fatal.
-    if (action === "content.publish" && content.type === "ARTICLE" && content.slug) {
-      void pingArticlePublish(content.id, content.slug);
-    }
-
-    // Spec #4 G2 (#232) - run location NER on publish + write ContentLocation
-    // rows. Replace-all semantics so re-publishes converge to the freshest
-    // gazetteer pass. Failure is non-fatal - publish still succeeds; the
-    // editor can manually re-tag from the admin UI if NER missed something.
-    if (action === "content.publish" && content.type === "ARTICLE") {
-      // Topic-tagging Task 4 - entity NER against the APPROVED tag
-      // gazetteer, fire-and-forget alongside the location NER below.
-      // Failure is non-fatal (logged inside the hook itself).
-      tagContentEntities(content.id).catch((e) => console.warn("[tag-ner] non-fatal:", e));
-      try {
-        await tagContentLocations(content.id, content.title, content.body || "");
-        // G3 (#233) - inject up to 2 internal links to the primary district +
-        // constituency hubs. Reads the just-written ContentLocation rows.
-        // Idempotent: no-op if the body already links to the same hubs.
-        const newBody = await injectInternalLinks(content.id, content.body || "");
-        if (newBody !== content.body) {
-          await prisma.content.update({ where: { id: content.id }, data: { body: newBody } });
-        }
-      } catch (err) {
-        console.warn("[content publish] location NER / internal-link failed (non-fatal):", (err as Error).message);
-      }
+    if (action === "content.publish") {
+      void afterPublish(id);
     } else if (content.type === "ARTICLE" && content.status === "PUBLISHED") {
       // Routine edit of an already-published article (not a publish
       // transition, which already re-synced above). Machine tags must

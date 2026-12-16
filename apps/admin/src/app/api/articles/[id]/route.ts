@@ -6,6 +6,7 @@ import { requireAuth, isAuthError, apiError } from "@/lib/api-utils";
 import { logAudit, diffSummary } from "@/lib/audit";
 import { sanitizeSlug } from "@/lib/slug";
 import { resolveDeskId } from "@/lib/desk-resolver";
+import { afterPublish } from "@/lib/after-publish";
 
 export async function GET(_: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await requireAuth();
@@ -143,6 +144,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       actor: { id: session.user.id, email: session.user.email, role: (session.user as any).role },
       req,
     });
+    if (action === "content.publish") void afterPublish(id);
 
     return NextResponse.json(article);
   } catch (error) {

@@ -1272,6 +1272,9 @@ model Content {
   //   BRIEF    - diary/commodity items; noindex,follow + out of all sitemaps
   // Reversible by flipping the value - URLs and content never change.
   indexTier IndexTier     @default(STANDARD)
+  // True when an editor picked the tier by hand. The scheduled sweep
+  // (packages/db/src/index-tier-sweep.ts) classifies everything else.
+  indexTierManual Boolean @default(false)
   featured  Boolean       @default(false)
   // Owner 2026-08-12: articles tick straight into the breaking ticker (like
   // `featured`), instead of duplicating the headline as a separate
