@@ -30,6 +30,13 @@ describe("deriveIndexTier", () => {
     expect(deriveIndexTier(title, "crime", { isLocal: true })).toBe("STANDARD");
   });
 
+  test("business, film reviews and lifestyle copy is readers-only unless it is about our region", () => {
+    expect(deriveIndexTier("స్వల్ప లాభాల్లో దేశీయ స్టాక్ మార్కెట్లు", "market")).toBe("BRIEF");
+    expect(deriveIndexTier("రివ్యూ : అనుమాన పక్షి", "movie-reviews")).toBe("BRIEF");
+    expect(deriveIndexTier("గ్రీన్ టీ vs బ్లాక్ టీ: రక్తంలో షుగర్ కంట్రోల్‌కి ఏది ఎక్కువ ఉపయోగం?", "health")).toBe("BRIEF");
+    expect(deriveIndexTier("కొప్పర్తి పారిశ్రామిక వాడలో కొత్త పరిశ్రమ", "business", { isLocal: true })).toBe("STANDARD");
+  });
+
   test("state politics is our beat and competes without a constituency tag", () => {
     expect(deriveIndexTier("ఏపీ స్థానిక సంస్థల ఎన్నికలు సెప్టెంబర్‌లోనేనా?", "politics", { isLocal: false })).toBe("STANDARD");
   });

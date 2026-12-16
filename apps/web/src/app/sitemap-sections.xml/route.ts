@@ -3,16 +3,16 @@
 // It used to list 1,176 URLs, 844 of them pagination and tag listings. Google
 // opens only a handful of new pages here a day, so a list like that spends its
 // visits on pages nobody searches for. This file now names only pages we want
-// to see in results. Pagination, tag and near-empty hub pages still exist and
-// are still linked; they are just not put forward.
+// to see in results. Pagination, tag, archive and near-empty hub pages still
+// exist and are still linked; they are just not put forward.
 //
-// Article URLs live in the /sitemap-YYYY-MM.xml files.
+// Article URLs live in /sitemap-stories.xml.
 //
 // Every <lastmod> is the newest story on that page. No changefreq or priority:
 // Google ignores both.
 
 import { prisma } from "@rayalaseema/db";
-import { escXml, listArticleMonths } from "@/lib/sitemap-months";
+import { escXml } from "@/lib/sitemap-months";
 import { INDEXABLE_ARTICLE, MIN_HUB_ARTICLES, districtWhere, getHubIndexStats } from "@/lib/hub-pagination";
 import { videoSource } from "@/lib/video-source";
 
@@ -32,7 +32,7 @@ const TRUST_PAGES = [
 export async function GET() {
   const siteUrl = process.env.SITE_URL || "https://rayalaseemanews.com";
 
-  const [categories, districts, constituencies, categoryStats, constituencyStats, videos, months] = await Promise.all([
+  const [categories, districts, constituencies, categoryStats, constituencyStats, videos, newestStory] = await Promise.all([
     prisma.category.findMany({ where: { active: true }, select: { id: true, slug: true } }),
     prisma.district.findMany({
       select: {
@@ -65,7 +65,7 @@ export async function GET() {
       select: { slug: true, type: true, publishedAt: true, updatedAt: true, body: true, summary: true, payload: true },
       orderBy: { publishedAt: "desc" },
     }),
-    listArticleMonths(),
+    prisma.content.aggregate({ where: INDEXABLE_ARTICLE, _max: { publishedAt: true } }),
   ]);
   const districtStats = await Promise.all(
     districts.map((d) => getHubIndexStats(districtWhere(d, d.constituencies.map((c) => c.id)))),
@@ -80,7 +80,7 @@ export async function GET() {
     urls.push(`  <url><loc>${escXml(`${siteUrl}${path}`)}</loc>${stamp}</url>`);
   };
 
-  add("", months[0]?.lastmod);
+  add("", newestStory._max.publishedAt);
   districts.forEach((d, i) => {
     if (districtStats[i].indexable) add(`/${d.slug}`, districtStats[i].newest);
   });
@@ -100,11 +100,6 @@ export async function GET() {
   if (newest("REEL")) add("/videos/shorts", newest("REEL"));
   // A player with no story text under it is noindex, so it is not listed.
   for (const v of videos) if (videoSource(v).indexable) add(`/videos/${v.slug}`, v.updatedAt);
-
-  // The archive links to every story ever published, 200 a page. Its first
-  // pages are enough: each one links to the rest.
-  add("/archive", months[0]?.lastmod);
-  for (const m of months) add(`/archive/${m.month}`, m.lastmod);
 
   for (const slug of TRUST_PAGES) add(`/${slug}`);
 

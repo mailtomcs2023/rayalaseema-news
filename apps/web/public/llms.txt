@@ -14,7 +14,7 @@ Region: Rayalaseema, Andhra Pradesh, India
 
 - [All news RSS](https://rayalaseemanews.com/rss/all.xml): 50 latest articles, updates continuously
 - [News sitemap](https://rayalaseemanews.com/news-sitemap.xml): last 48 hours
-- [Sitemap index](https://rayalaseemanews.com/sitemap-index.xml): full article archive by month
+- [Sitemap index](https://rayalaseemanews.com/sitemap-index.xml): sections, recent stories, videos
 
 ## Key sections
 

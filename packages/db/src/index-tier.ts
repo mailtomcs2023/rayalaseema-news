@@ -58,6 +58,10 @@ const BRIEF_CATEGORY_SLUGS = new Set([
   "national", "international", "entertainment", "tollywood", "bollywood",
   "hollywood", "south-cinema", "tv", "ott", "sports", "cricket", "ipl",
   "telangana", "tamil-nadu", "karnataka", "technology", "social-media",
+  // Added 2026-12-16: markets, film reviews, motoring, health tips, recipes and
+  // other lifestyle copy. Every larger paper runs the same items.
+  "business", "economy", "market", "automobile", "movie-reviews", "health",
+  "recipes", "nri", "features", "good-news", "fact-check", "sunday-magazine",
   // Crime from elsewhere is wire copy; crime here is tagged to a place.
   "crime",
   // One dated horoscope per day. /horoscope is the page that should rank.

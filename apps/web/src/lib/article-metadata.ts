@@ -3,6 +3,7 @@
 // /news/[slugid] fallback). Phase A0 URL migration.
 
 import type { Metadata } from "next";
+import { isOfferedToGoogle } from "@rayalaseema/db";
 import { articleHref } from "./article-href";
 import { metaTitle, metaDescription } from "./meta-text";
 import { FEED_ALTERNATE_TYPES } from "./feed-alternates";
@@ -18,6 +19,7 @@ type ArticleMeta = {
   updatedAt: Date | null;
   author: { name: string };
   indexTier?: string | null;
+  indexTierManual?: boolean | null;
   desk?: { name: string } | null;
   constituency?: { slug: string; district: { slug: string } } | null;
   // editor-set SEO overrides - may not exist on every projected row, so we use
@@ -72,7 +74,9 @@ export function buildArticleMetadata(article: ArticleMeta, siteUrl: string): Met
           index: true,
           follow: true,
           googleBot: {
-            index: true,
+            // Google reads a handful of pages here a day, so older stories are
+            // held back from it - and from no other search engine.
+            index: isOfferedToGoogle(article),
             follow: true,
             "max-image-preview": "large",
             "max-snippet": -1,

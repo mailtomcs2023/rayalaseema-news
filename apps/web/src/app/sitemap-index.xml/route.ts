@@ -1,7 +1,7 @@
 // /sitemap-index.xml - one entry per sitemap file.
 //
 //   /sitemap-sections.xml   hubs, videos and trust pages
-//   /sitemap-YYYY-MM.xml    one file per article publish month (IST)
+//   /sitemap-stories.xml    the stories Google is offered right now
 //   /news-sitemap.xml       Google News spec, last 48h only
 //   /video-sitemap.xml      Google video extension
 //
@@ -17,35 +17,25 @@
 // teaches it to ignore the field.
 
 import { prisma } from "@rayalaseema/db";
-import { listArticleMonths } from "@/lib/sitemap-months";
+import { INDEXABLE_ARTICLE } from "@/lib/hub-pagination";
 import { sitemapFiles } from "@/lib/sitemap-children";
 
-// The index must reflect a new month, and a bumped current-month lastmod,
-// without an hour's delay.
 export const revalidate = 300;
 
 export async function GET() {
   const siteUrl = process.env.SITE_URL || "https://rayalaseemanews.com";
 
-  const [months, newestVideo] = await Promise.all([
-    listArticleMonths(),
+  const [newestStory, newestVideo] = await Promise.all([
+    prisma.content.aggregate({ where: INDEXABLE_ARTICLE, _max: { publishedAt: true } }),
     prisma.content.aggregate({
       where: { type: { in: ["VIDEO", "REEL"] }, status: "PUBLISHED", deletedAt: null },
       _max: { publishedAt: true },
     }),
   ]);
 
-  const lastmodByMonth = new Map(months.map((m) => [m.month, m.lastmod]));
-  const newestArticle = months[0]?.lastmod;
-  const lastmodFor = (file: string): string | undefined => {
-    const month = file.match(/\/sitemap-(\d{4}-\d{2})\.xml$/)?.[1];
-    if (month) return lastmodByMonth.get(month);
-    if (file.endsWith("/video-sitemap.xml")) return newestVideo._max.publishedAt?.toISOString();
-    return newestArticle;
-  };
-
-  const entries = sitemapFiles(siteUrl, months.map((m) => m.month)).map((file) => {
-    const lastmod = lastmodFor(file);
+  const entries = sitemapFiles(siteUrl).map((file) => {
+    const newest = file.endsWith("/video-sitemap.xml") ? newestVideo : newestStory;
+    const lastmod = newest._max.publishedAt?.toISOString();
     return `  <sitemap><loc>${file}</loc>${lastmod ? `<lastmod>${lastmod}</lastmod>` : ""}</sitemap>`;
   });
 
@@ -58,7 +48,6 @@ ${entries.join("\n")}
     headers: {
       "Content-Type": "application/xml",
       "Cache-Control": "public, max-age=300, s-maxage=300",
-      "X-Sitemap-Shards": String(months.length),
     },
   });
 }

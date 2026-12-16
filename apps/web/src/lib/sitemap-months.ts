@@ -1,14 +1,4 @@
-// Monthly sitemap sharding - shared between /sitemap-index.xml and the
-// per-month /sitemap-YYYY-MM.xml files so both agree on exactly which months
-// exist and what each one's <lastmod> is.
-//
-// Why shard at all: a single 4,000-URL sitemap gives Google one lastmod for
-// the whole site, so it re-crawls all of it or none of it. Sharding by publish
-// month means the 2019-2025 archive files stop changing forever and Googlebot
-// stops re-reading them, while the current month stays hot. That is the whole
-// point of the split - crawl budget goes to what actually changed.
-
-import { prisma } from "@rayalaseema/db";
+// Month arithmetic for the archive pages and the per-month sitemap files.
 
 /** Publish months are bucketed in IST - this is an Indian newsroom, and a
  *  22:00 IST publish is "today" to the desk but "yesterday" in UTC. */
@@ -16,38 +6,6 @@ const BUCKET_TZ = "Asia/Kolkata";
 
 /** Matches the `YYYY-MM` portion of /sitemap-YYYY-MM.xml. */
 export const MONTH_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
-
-export interface SitemapMonth {
-  /** `YYYY-MM`, IST. */
-  month: string;
-  /** URL count in this shard, for logging and sanity checks. */
-  count: number;
-  /**
-   * The value served as this shard's <lastmod> in the index.
-   *
-   * For a month that has ended this is the newest publish time in the month,
-   * which is frozen by definition - no future event can change it, so the
-   * archive shard's lastmod never moves again and Google learns to skip it.
-   * For the month still in progress it also tracks edits, so corrections to a
-   * story published this month still trigger a re-crawl.
-   */
-  lastmod: string;
-}
-
-interface MonthRow {
-  month: string;
-  count: bigint | number;
-  newest_published: Date | null;
-  newest_touched: Date | null;
-}
-
-/**
- * True once the month is over in IST, i.e. its lastmod can never change again.
- * A shard for a future month (scheduled publishes) is never treated as closed.
- */
-function isClosed(month: string, now = new Date()): boolean {
-  return month < currentMonth(now);
-}
 
 /** The in-progress month, `YYYY-MM` in IST. */
 export function currentMonth(now = new Date()): string {
@@ -59,49 +17,6 @@ export function currentMonth(now = new Date()): string {
   const year = parts.find((p) => p.type === "year")!.value;
   const mon = parts.find((p) => p.type === "month")!.value;
   return `${year}-${mon}`;
-}
-
-/**
- * Every month that has at least one published article, newest first.
- *
- * Articles with a null publishedAt fall back to createdAt for bucketing -
- * without that they would vanish from the sitemap entirely when the flat
- * sitemap.xml was replaced by dated shards.
- */
-export async function listArticleMonths(): Promise<SitemapMonth[]> {
-  // The double AT TIME ZONE is required, not redundant. Prisma maps DateTime to
-  // `timestamp WITHOUT time zone`, and on a naive timestamp a single
-  // `AT TIME ZONE 'Asia/Kolkata'` runs backwards: it treats the stored value as
-  // already being IST and returns a timestamptz, which to_char() then renders
-  // in the session TimeZone. That made bucketing depend on the server's
-  // timezone - correct on an IST dev box, off by 5:30 on the UTC production VM,
-  // which filed 1 Aug 05:26 UTC articles into the July shard. Interpreting as
-  // UTC first and converting to IST second yields a naive IST wall-clock
-  // timestamp that renders identically everywhere.
-  const rows = await prisma.$queryRaw<MonthRow[]>`
-    SELECT
-      to_char(COALESCE("publishedAt", "createdAt") AT TIME ZONE 'UTC' AT TIME ZONE ${BUCKET_TZ}, 'YYYY-MM') AS month,
-      COUNT(*) AS count,
-      MAX(COALESCE("publishedAt", "createdAt")) AS newest_published,
-      GREATEST(MAX(COALESCE("publishedAt", "createdAt")), MAX("updatedAt")) AS newest_touched
-    FROM "contents"
-    WHERE "type"::text = 'ARTICLE'
-      AND "status"::text = 'PUBLISHED'
-      AND "deletedAt" IS NULL
-      AND "indexTier"::text != 'BRIEF'
-    GROUP BY 1
-    ORDER BY 1 DESC
-  `;
-
-  return rows.map((r) => {
-    const closed = isClosed(r.month);
-    const stamp = closed ? r.newest_published : (r.newest_touched ?? r.newest_published);
-    return {
-      month: r.month,
-      count: Number(r.count),
-      lastmod: (stamp ?? new Date()).toISOString(),
-    };
-  });
 }
 
 /**

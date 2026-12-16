@@ -31,6 +31,20 @@ const securityHeaders = [
   },
 ];
 
+// Listing pages held back from Google (2026-12-16): ~600 topic pages, the month
+// archive, "older stories" pages, mandal pages and one-line news flashes. They
+// only repeat links found elsewhere, and Google opens a handful of pages here a
+// day. Readers and other search engines are unaffected. Part of the same rule as
+// packages/db/src/google-offer.ts; delete this list to reopen them.
+const NOT_FOR_GOOGLE = [
+  "/tag/:path*",
+  "/archive/:path*",
+  "/:hub/page/:n(\\d+)",
+  "/:district/:constituency/page/:n(\\d+)",
+  "/:district/:constituency/mandal/:slug",
+  "/breaking-news/:id",
+];
+
 const nextConfig = {
   typescript: { ignoreBuildErrors: true },
   transpilePackages: ["@rayalaseema/ui", "@rayalaseema/db", "@rayalaseema/seo-schema"],
@@ -138,6 +152,10 @@ const nextConfig = {
       // route above (otherwise both header sets would apply and the SAMEORIGIN
       // here would re-block the iframe).
       { source: "/((?!page-builder/preview).*)", headers: securityHeaders },
+      ...NOT_FOR_GOOGLE.map((source) => ({
+        source,
+        headers: [{ key: "X-Robots-Tag", value: "googlebot: noindex, nofollow" }],
+      })),
     ];
   },
   async rewrites() {

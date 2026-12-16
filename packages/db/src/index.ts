@@ -88,5 +88,6 @@ export * from "./youtube-description";
 export * from "./youtube-id";
 export * from "./index-tier";
 export * from "./index-tier-sweep";
+export * from "./google-offer";
 export * from "./press-card";
 export default prisma;
