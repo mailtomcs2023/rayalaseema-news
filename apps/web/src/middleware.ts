@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { selfOrigin } from "@/lib/self-origin";
 
 // Admin-managed URL redirects (DB-backed). On each page request we look up the
 // path in the redirect map and 308/307 to the target. The map is fetched from
@@ -9,10 +10,10 @@ type RedirectMap = Record<string, { to: string; status: number }>;
 
 let cache: { map: RedirectMap; ts: number } | null = null;
 
-async function getRedirectMap(origin: string): Promise<RedirectMap> {
+async function getRedirectMap(): Promise<RedirectMap> {
   if (cache && Date.now() - cache.ts < 60_000) return cache.map;
   try {
-    const res = await fetch(`${origin}/api/redirects`, { cache: "no-store" });
+    const res = await fetch(`${selfOrigin()}/api/redirects`, { cache: "no-store" });
     const map = res.ok ? ((await res.json()) as RedirectMap) : {};
     cache = { map, ts: Date.now() };
     return map;
@@ -97,7 +98,7 @@ export async function middleware(req: NextRequest) {
   if (acMatch) lookupPath = `/constituency/${acMatch[1]}`;
 
   // ---- existing DB-backed redirect map ------------------------------------
-  const map = await getRedirectMap(origin);
+  const map = await getRedirectMap();
   const hit = map[lookupPath];
   if (hit && hit.to && hit.to !== pathname) {
     return NextResponse.redirect(new URL(hit.to, origin), hit.status === 307 ? 307 : 308);
