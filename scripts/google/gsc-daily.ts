@@ -30,7 +30,7 @@ const PROP = "sc-domain:rayalaseemanews.com";
 const OLD_ADDRESSES = join(import.meta.dir, "../../infra/old-domain/moved-addresses.xml");
 const OWNER_FILE = "https://www.rayalaseemaexpress.com/google738da02e558dc7b4.html";
 const SCOPES = ["https://www.googleapis.com/auth/webmasters"];
-const SAMPLE = 8; // pages per file; the API allows 2,000 a day
+const SAMPLE = 60; // pages per file; the API allows 2,000 a day
 const STALE_DAYS = 10;
 
 const logFile = process.argv.find((a) => a.startsWith("--log="))?.slice(6);
@@ -95,9 +95,9 @@ const seen: string[] = [];
 for (const file of children.filter((c) => !/news-sitemap|video-sitemap/.test(c))) {
   const urls = await locs(file);
   const step = Math.max(1, Math.floor(urls.length / SAMPLE));
-  const answers = await Promise.all(
-    urls.filter((_, i) => i % step === 0).slice(0, SAMPLE).map(inspect),
-  );
+  const sample = urls.filter((_, i) => i % step === 0).slice(0, SAMPLE);
+  const answers: string[] = [];
+  for (let i = 0; i < sample.length; i += 8) answers.push(...(await Promise.all(sample.slice(i, i + 8).map(inspect))));
   seen.push(...answers);
   console.log(`- ${short(file)} (${urls.length} pages): ${listed(tally(answers))}`);
 }
