@@ -2,7 +2,8 @@
 // (type=VIDEO for bulletins/long form, type=REEL for shorts) - the standalone
 // Video model was dropped in Spec #1 A1C #189.
 
-import { prisma, Prisma } from "@rayalaseema/db";
+import { prisma, Prisma, stripYouTubeBoilerplate } from "@rayalaseema/db";
+import { videoSource } from "./video-source";
 
 export const VIDEO_TYPES = ["VIDEO", "REEL"] as const;
 
@@ -47,7 +48,7 @@ export function videoHref(slug: string | null): string {
 
 export function toVideoCard(row: CardRow): VideoCardItem {
   const p = (row.payload as Record<string, unknown> | null) || {};
-  const videoId = typeof p.videoId === "string" ? p.videoId : null;
+  const { videoId } = videoSource(row);
   return {
     id: row.id,
     title: row.title,
@@ -114,23 +115,25 @@ export async function getVideoBySlug(slug: string) {
   if (!row || (row.type !== "VIDEO" && row.type !== "REEL") || row.status !== "PUBLISHED") return null;
 
   const p = (row.payload as Record<string, unknown> | null) || {};
-  const videoId = typeof p.videoId === "string" ? p.videoId : null;
+  const { videoId, fileUrl, text, transcript, indexable } = videoSource(row);
   return {
     id: row.id,
     title: row.title,
     slug: row.slug || "",
-    // Story text written by the desk, already stripped of the YouTube links
-    // block at import time. This is what keeps the page from being thin.
-    body: row.body || "",
-    summary: row.summary,
+    // Story text written by the desk, without the YouTube links block. This is
+    // what keeps the page from being thin.
+    body: text,
+    summary: stripYouTubeBoilerplate(row.summary) || null,
+    indexable,
     thumbnail:
       (typeof p.thumbnailUrl === "string" ? p.thumbnailUrl : null) ||
       row.featuredImage ||
       (videoId ? `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg` : ""),
     videoId,
+    fileUrl,
     durationSeconds: typeof p.duration === "number" ? p.duration : null,
     // Telugu transcript written by Video IQ (spec 12.5); null for older videos.
-    transcript: typeof p.transcript === "string" && p.transcript.trim() ? p.transcript.trim() : null,
+    transcript,
     isShort: row.type === "REEL",
     publishedAt: row.publishedAt,
     viewCount: row.viewCount,

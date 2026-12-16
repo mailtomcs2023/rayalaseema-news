@@ -312,24 +312,6 @@ export async function getArticleBySlug(slug: string) {
 // null when the slug isn't found, the type doesn't match, or the row isn't
 // PUBLISHED - so the calling page can render a clean notFound().
 
-export async function getVideoBySlug(slug: string) {
-  const row = await prisma.content.findUnique({
-    where: { slug },
-    include: { category: { select: { name: true, slug: true, color: true } }, author: { select: { name: true } } },
-  });
-  if (!row || row.type !== "VIDEO" || row.status !== "PUBLISHED") return null;
-  return projectVideo(row);
-}
-
-export async function getReelBySlug(slug: string) {
-  const row = await prisma.content.findUnique({
-    where: { slug },
-    include: { category: { select: { name: true, slug: true, color: true } }, author: { select: { name: true } } },
-  });
-  if (!row || row.type !== "REEL" || row.status !== "PUBLISHED") return null;
-  return projectReel(row);
-}
-
 export async function getWebStoryBySlug(slug: string) {
   const row = await prisma.content.findUnique({
     where: { slug },

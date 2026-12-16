@@ -161,11 +161,11 @@ describe("resolveItemHref", () => {
   test("CONTENT ARTICLE → /article/<slug>", () => {
     expect(resolveItemHref({ type: "CONTENT", contentId: "c1", contentTypeCache: "ARTICLE", contentSlugCache: "hello" })).toBe("/article/hello");
   });
-  test("CONTENT VIDEO → /video/<slug>", () => {
-    expect(resolveItemHref({ type: "CONTENT", contentId: "c1", contentTypeCache: "VIDEO", contentSlugCache: "v1" })).toBe("/video/v1");
+  test("CONTENT VIDEO → /videos/<slug>", () => {
+    expect(resolveItemHref({ type: "CONTENT", contentId: "c1", contentTypeCache: "VIDEO", contentSlugCache: "v1" })).toBe("/videos/v1");
   });
-  test("CONTENT REEL → /reel/<slug>", () => {
-    expect(resolveItemHref({ type: "CONTENT", contentId: "c1", contentTypeCache: "REEL", contentSlugCache: "r1" })).toBe("/reel/r1");
+  test("CONTENT REEL → /videos/<slug>", () => {
+    expect(resolveItemHref({ type: "CONTENT", contentId: "c1", contentTypeCache: "REEL", contentSlugCache: "r1" })).toBe("/videos/r1");
   });
   test("CONTENT WEB_STORY → /story/<slug>", () => {
     expect(resolveItemHref({ type: "CONTENT", contentId: "c1", contentTypeCache: "WEB_STORY", contentSlugCache: "s1" })).toBe("/story/s1");

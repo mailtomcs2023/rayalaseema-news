@@ -85,6 +85,7 @@ export * from "./menu-schemas";
 export * from "./page-builder-schemas";
 export * from "./page-builder-pattern";
 export * from "./youtube-description";
+export * from "./youtube-id";
 export * from "./index-tier";
 export * from "./index-tier-sweep";
 export * from "./press-card";

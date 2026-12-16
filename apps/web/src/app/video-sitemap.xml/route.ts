@@ -6,13 +6,15 @@
 // /sitemap-index.xml.
 //
 // Only PUBLISHED rows with a YouTube id appear - a video entry with no player
-// is invalid and gets the whole sitemap flagged in GSC.
+// is invalid and gets the whole sitemap flagged in GSC. Videos with no story
+// text are noindex on their own page, so they are left out here too.
 
 // 300s, matching sitemap.xml. At 900 the copy Next prerendered at build time
 // (when no videos existed yet) stayed served long enough to look broken.
 export const revalidate = 300;
 
 import { prisma } from "@rayalaseema/db";
+import { videoSource } from "@/lib/video-source";
 
 function escXml(s: string): string {
   return s
@@ -30,6 +32,7 @@ export async function GET() {
     where: {
       type: { in: ["VIDEO", "REEL"] },
       status: "PUBLISHED",
+      deletedAt: null,
       slug: { not: null },
     },
     orderBy: { publishedAt: "desc" },
@@ -48,17 +51,16 @@ export async function GET() {
   const entries: string[] = [];
   for (const r of rows) {
     const p = (r.payload as Record<string, unknown> | null) || {};
-    const videoId = typeof p.videoId === "string" ? p.videoId : null;
-    if (!videoId || !r.slug) continue;
+    const { videoId, text, indexable } = videoSource(r);
+    if (!videoId || !r.slug || !indexable) continue;
 
     const thumb =
       (typeof p.thumbnailUrl === "string" ? p.thumbnailUrl : null) ||
       r.featuredImage ||
       `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
 
-    // Description is required and must be non-empty. summary and body are both
-    // built from the story text with the YouTube links block already stripped.
-    const description = (r.summary || r.body || r.title).replace(/\s+/g, " ").trim().slice(0, 2000);
+    // Description is required and must be non-empty.
+    const description = (text || r.title).replace(/\s+/g, " ").trim().slice(0, 2000);
 
     entries.push(`  <url>
     <loc>${siteUrl}/videos/${r.slug}</loc>

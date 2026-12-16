@@ -2,17 +2,12 @@
 // input, visibility mapping, the article built from a published run, the
 // "add website link" description edit, and the card summary for lists.
 import { z } from "zod";
+import { youtubeIdFrom } from "@rayalaseema/db";
 import { splitTitle, type VideoStatus } from "@rayalaseema/youtube";
 
-const YT_ID = /^[A-Za-z0-9_-]{11}$/;
-const MIN_LEAD_MS = 5 * 60_000;
+export { youtubeIdFrom };
 
-export function youtubeIdFrom(input: string): string | null {
-  const s = input.trim();
-  if (YT_ID.test(s)) return s;
-  const m = s.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
-  return m?.[1] ?? null;
-}
+const MIN_LEAD_MS = 5 * 60_000;
 
 // Our own media store (MinIO since Nov 2026) or the legacy Azure Blob host.
 const OWN_MEDIA_URL = /^https:\/\/(media\.rayalaseemanews\.com\/rsn-media\/|[a-z0-9]+\.blob\.core\.windows\.net\/)/i;

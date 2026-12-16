@@ -14,6 +14,7 @@
 import { prisma } from "@rayalaseema/db";
 import { escXml, listArticleMonths } from "@/lib/sitemap-months";
 import { INDEXABLE_ARTICLE, MIN_HUB_ARTICLES, districtWhere, getHubIndexStats } from "@/lib/hub-pagination";
+import { videoSource } from "@/lib/video-source";
 
 export const revalidate = 3600;
 
@@ -61,7 +62,7 @@ export async function GET() {
     // carried separately by /video-sitemap.xml.
     prisma.content.findMany({
       where: { type: { in: ["VIDEO", "REEL"] }, status: "PUBLISHED", deletedAt: null, slug: { not: null } },
-      select: { slug: true, type: true, publishedAt: true, updatedAt: true },
+      select: { slug: true, type: true, publishedAt: true, updatedAt: true, body: true, summary: true, payload: true },
       orderBy: { publishedAt: "desc" },
     }),
     listArticleMonths(),
@@ -97,7 +98,8 @@ export async function GET() {
   if (newest()) add("/videos", newest());
   if (newest("VIDEO")) add("/videos/bulletins", newest("VIDEO"));
   if (newest("REEL")) add("/videos/shorts", newest("REEL"));
-  for (const v of videos) add(`/videos/${v.slug}`, v.updatedAt);
+  // A player with no story text under it is noindex, so it is not listed.
+  for (const v of videos) if (videoSource(v).indexable) add(`/videos/${v.slug}`, v.updatedAt);
 
   // The archive links to every story ever published, 200 a page. Its first
   // pages are enough: each one links to the rest.

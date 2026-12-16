@@ -27,6 +27,7 @@ jobs:
             SEO_HEALTH_WEBHOOK="${{ secrets.SEO_HEALTH_WEBHOOK }}" \
             bun packages/db/scripts/seo-daily-check.ts
             echo
+            mkdir -p /home/deploy/logs
             # Reads the Search Console key the server already holds; never prints it.
             GOOGLE_APPLICATION_CREDENTIALS=/home/deploy/secrets/gsc-key.json \
             bun scripts/google/gsc-daily.ts --log=/home/deploy/logs/gsc-daily.jsonl

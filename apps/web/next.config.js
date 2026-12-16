@@ -179,6 +179,11 @@ const nextConfig = {
       // single-segment, so article permalinks /[district]/[constituency]/...
       // (multi-segment) are unaffected.
       { source: "/district/:slug", destination: "/:slug", permanent: true },
+      // One address per video. The older /video and /reel pages showed the same
+      // rows as /videos and each named itself the original. The reader app
+      // still shares /reel links.
+      { source: "/video/:slug", destination: "/videos/:slug", permanent: true },
+      { source: "/reel/:slug", destination: "/videos/:slug", permanent: true },
       // Common alias spellings for the trust pages. Directories, AdSense
       // reviewers, and Google News quality raters probe these exact paths;
       // /privacy-policy 404ing reads as "no privacy policy".

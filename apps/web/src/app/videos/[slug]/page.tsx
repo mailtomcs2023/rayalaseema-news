@@ -34,13 +34,16 @@ export async function generateMetadata({
 
   // summary is built from the stripped story text at import time, so the
   // YouTube links/hashtag block can never reach the meta description.
-  const description = (video.summary || video.body).replace(/\s+/g, " ").trim().slice(0, 160);
+  const description = (video.summary || video.body || video.title).replace(/\s+/g, " ").trim().slice(0, 160);
   const canonical = `${SITE_URL}${videoHref(video.slug)}`;
 
   return {
     title: video.title,
     description,
     alternates: { canonical },
+    // Spread, not `robots: undefined`: an explicit undefined wipes the
+    // site-wide robots rules from the layout.
+    ...(video.indexable ? {} : { robots: { index: false, follow: true } }),
     openGraph: {
       title: video.title,
       description,
@@ -72,7 +75,7 @@ export default async function VideoPage({ params }: { params: Promise<{ slug: st
   const videoLd = video.videoId
     ? buildVideoObjectSchema({
         title: video.title,
-        description: video.summary || video.body,
+        description: video.summary || video.body || video.title,
         videoId: video.videoId,
         publishedAt: video.publishedAt || new Date(),
         pageUrl: canonical,
@@ -142,6 +145,8 @@ export default async function VideoPage({ params }: { params: Promise<{ slug: st
             vertical={video.isShort}
             priority
           />
+        ) : video.fileUrl ? (
+          <video className="vp-file" src={video.fileUrl} poster={video.thumbnail || undefined} controls playsInline preload="metadata" />
         ) : null}
 
         {/* The story, in Telugu. Without this the page is an embed and nothing

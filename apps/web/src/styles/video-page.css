@@ -58,6 +58,15 @@
   color: #c9ced6;
 }
 
+/* Clips hosted on our own media store, portrait or landscape. */
+.vp-file {
+  display: block;
+  width: 100%;
+  max-height: 75vh;
+  background: #000;
+  border-radius: 8px;
+}
+
 .vp-body {
   margin-top: 20px;
 }

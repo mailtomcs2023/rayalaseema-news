@@ -38,7 +38,7 @@ const targetSchema = z.discriminatedUnion("type", [
     type: z.literal(MenuItemTargetType.CONTENT),
     contentId: z.string().min(1),
     // Cached at save time so the public renderer doesn't pay a DB hit
-    // per item just to derive /article/<slug> vs /video/<slug>.
+    // per item just to derive /article/<slug> vs /videos/<slug>.
     contentTypeCache: z.string().optional(),
     contentSlugCache: z.string().optional(),
   }).strict(),
@@ -100,8 +100,8 @@ export function safeValidateMenuItems(items: unknown) {
 // uses the cached type+slug fields populated when the item was saved.
 const CONTENT_TYPE_PREFIX: Record<string, string> = {
   ARTICLE: "/article",
-  VIDEO: "/video",
-  REEL: "/reel",
+  VIDEO: "/videos",
+  REEL: "/videos",
   WEB_STORY: "/story",
   PHOTO_GALLERY: "/gallery",
   CARTOON: "/cartoon",
