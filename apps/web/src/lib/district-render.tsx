@@ -10,6 +10,7 @@ import { getSiteConfig, getTrendingArticles } from "@/lib/db-queries";
 import { districtHref } from "@/lib/district-href";
 import { SectionHub } from "@/lib/section-hub";
 import { metaTitle } from "@/lib/meta-text";
+import { LIST_PAGE_ROBOTS } from "@/lib/list-page-robots";
 import { OlderStoriesLink } from "@/components/older-stories-link";
 import { DistrictEditionBanner } from "@/components/district-edition-banner";
 import { HUB_PAGE_SIZE, districtWhere, getHubPageCount } from "@/lib/hub-pagination";
@@ -45,6 +46,7 @@ export async function buildDistrictMetadata(slug: string): Promise<Metadata> {
       "telugu news",
     ],
     alternates: { canonical: url },
+    robots: LIST_PAGE_ROBOTS,
     openGraph: { title, description, url, type: "website", locale: "te_IN", siteName: "Rayalaseema News" },
   };
 }

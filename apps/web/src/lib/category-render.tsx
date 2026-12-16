@@ -21,6 +21,7 @@ import { SectionHub } from "@/lib/section-hub";
 import { OlderStoriesLink } from "@/components/older-stories-link";
 import { HUB_PAGE_SIZE, categoryWhere, getHubIndexStats, getHubPageCount } from "@/lib/hub-pagination";
 import { metaTitle, metaDescription } from "@/lib/meta-text";
+import { LIST_PAGE_ROBOTS } from "@/lib/list-page-robots";
 
 function siteUrl(): string {
   return process.env.SITE_URL || "https://rayalaseemanews.com";
@@ -46,8 +47,7 @@ export async function buildCategoryMetadata(slug: string): Promise<Metadata> {
     ),
     alternates: { canonical: url },
     // A section with almost no stories stays out of Google until it has some.
-    // When it qualifies, the site-wide default in app/layout.tsx applies.
-    ...(indexable ? {} : { robots: { index: false, follow: true } }),
+    robots: indexable ? LIST_PAGE_ROBOTS : { index: false, follow: true },
     openGraph: {
       title: cat.name,
       url,

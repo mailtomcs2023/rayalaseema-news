@@ -17,6 +17,7 @@ import { constituencyHref } from "@/lib/constituency-href";
 import { OlderStoriesLink } from "@/components/older-stories-link";
 import { HUB_PAGE_SIZE, constituencyWhere, getHubIndexStats, getHubPageCount } from "@/lib/hub-pagination";
 import { metaTitle, metaDescription } from "@/lib/meta-text";
+import { LIST_PAGE_ROBOTS } from "@/lib/list-page-robots";
 
 const SITE_URL = process.env.SITE_URL || "https://rayalaseemanews.com";
 
@@ -49,7 +50,7 @@ export async function buildConstituencyMetadata(districtSlug: string, constituen
     ],
     alternates: { canonical: url },
     // Same rule as the category hubs: too few stories, not offered to Google.
-    ...(indexable ? {} : { robots: { index: false, follow: true } }),
+    robots: indexable ? LIST_PAGE_ROBOTS : { index: false, follow: true },
     openGraph: { title, description, url, type: "website", locale: "te_IN", siteName: "Rayalaseema News" },
   };
 }

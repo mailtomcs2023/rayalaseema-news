@@ -9,6 +9,7 @@ import { SiteFooter } from "@/components/site-footer";
 import { VideoCardGrid } from "@/components/video-card-grid";
 import { getSiteConfig } from "@/lib/db-queries";
 import { getVideos, countVideos } from "@/lib/video-queries";
+import { LIST_PAGE_ROBOTS } from "@/lib/list-page-robots";
 import "@/styles/video-index.css";
 
 const SITE_URL = process.env.SITE_URL || "https://rayalaseemanews.com";
@@ -19,6 +20,7 @@ export const metadata: Metadata = {
   description:
     "రాయలసీమ న్యూస్ వీడియోలు - రోజువారీ బులెటిన్‌లు, గ్రౌండ్ రిపోర్ట్‌లు, ఇంటర్వ్యూలు, షార్ట్స్. కర్నూలు, నంద్యాల, అనంతపురం, కడప, తిరుపతి, చిత్తూరు జిల్లాల వార్తలు.",
   alternates: { canonical: `${SITE_URL}/videos` },
+  robots: LIST_PAGE_ROBOTS,
 };
 
 export default async function VideosPage({

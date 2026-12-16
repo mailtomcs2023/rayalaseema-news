@@ -10,6 +10,7 @@
 
 import type { Metadata } from "next";
 import { CategoryHubView } from "@/lib/category-render";
+import { LIST_PAGE_ROBOTS } from "@/lib/list-page-robots";
 
 export const revalidate = 600;
 
@@ -22,6 +23,7 @@ export const metadata: Metadata = {
   description:
     "TTD news, seva bookings, festival schedules and devotional stories from AP temple towns - Tirumala, Tirupati, Srisailam, Kanipakam. భక్తి వార్తలు.",
   alternates: { canonical: `${SITE_URL}/devotional` },
+  robots: LIST_PAGE_ROBOTS,
   openGraph: {
     title: "Devotional news | రాయలసీమ న్యూస్ - భక్తి",
     url: `${SITE_URL}/devotional`,

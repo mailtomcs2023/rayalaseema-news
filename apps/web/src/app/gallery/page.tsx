@@ -12,6 +12,7 @@ import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { prisma } from "@rayalaseema/db";
 import { getSiteConfig } from "@/lib/db-queries";
+import { LIST_PAGE_ROBOTS } from "@/lib/list-page-robots";
 
 const SITE_URL = process.env.SITE_URL || "https://rayalaseemanews.com";
 const PAGE_SIZE = 24;
@@ -20,6 +21,7 @@ export const metadata: Metadata = {
   title: "ఫోటో గ్యాలరీ",
   description: "రాయలసీమ ప్రాంత తాజా ఫోటో గ్యాలరీలు - రాజకీయాలు, క్రీడలు, సాంస్కృతిక కార్యక్రమాలు, వార్తలు.",
   alternates: { canonical: `${SITE_URL}/gallery` },
+  robots: LIST_PAGE_ROBOTS,
   openGraph: {
     title: "ఫోటో గ్యాలరీ - రాయలసీమ న్యూస్",
     url: `${SITE_URL}/gallery`,

@@ -5,6 +5,7 @@ import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { getSiteConfig } from "@/lib/db-queries";
 import { articleHref } from "@/lib/article-href";
+import { LIST_PAGE_ROBOTS } from "@/lib/list-page-robots";
 
 const SITE_URL = process.env.SITE_URL || "https://rayalaseemanews.com";
 
@@ -12,6 +13,7 @@ export const metadata: Metadata = {
   title: "సినిమా",
   // One page for Google; the ?tab= views are the same stories filtered.
   alternates: { canonical: `${SITE_URL}/cinema` },
+  robots: LIST_PAGE_ROBOTS,
   description:
     "టాలీవుడ్, బాలీవుడ్, హాలీవుడ్ సినిమా వార్తలు, మూవీ రివ్యూలు, రేటింగ్‌లు - రాయలసీమ న్యూస్.",
 };

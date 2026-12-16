@@ -9,6 +9,7 @@ import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { prisma } from "@rayalaseema/db";
 import { articleHref } from "@/lib/article-href";
+import { LIST_PAGE_ROBOTS } from "@/lib/list-page-robots";
 
 export const revalidate = 60; // refresh the feed every minute
 
@@ -19,6 +20,7 @@ export const metadata: Metadata = {
   description:
     "రాయలసీమ న్యూస్ తాజా వార్తలు - రాయలసీమ, ఆంధ్రప్రదేశ్, జాతీయ, అంతర్జాతీయ, క్రీడలు, సినిమా తాజా అప్‌డేట్‌లు.",
   alternates: { canonical: `${SITE_URL}/latest-news-list` },
+  robots: LIST_PAGE_ROBOTS,
 };
 
 export default async function LatestNewsListPage() {

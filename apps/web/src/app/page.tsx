@@ -15,6 +15,7 @@ export const revalidate = 30;
 
 import type { Metadata } from "next";
 import { FEED_ALTERNATE_TYPES } from "@/lib/feed-alternates";
+import { LIST_PAGE_ROBOTS } from "@/lib/list-page-robots";
 
 // Self-referencing canonical on the homepage - dedupes any query-string /
 // tracking-parameter variants (?utm_*, ?fbclid) Google may crawl.
@@ -25,6 +26,7 @@ export const metadata: Metadata = {
     canonical: process.env.SITE_URL || "https://rayalaseemanews.com",
     types: FEED_ALTERNATE_TYPES,
   },
+  robots: LIST_PAGE_ROBOTS,
 };
 
 import { Header } from "@/components/header";
