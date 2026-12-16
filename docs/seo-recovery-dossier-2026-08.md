@@ -36,6 +36,12 @@ has owner access to GSC properties `sc-domain:rayalaseemanews.com` and
 | `scripts/fix-body-links.sh` | One-time rewrite of legacy in-body hub links |
 | `scripts/brand-convert.mjs` | Brand asset pipeline (sharp) |
 
+Retired 2026-12-16: `gsc-resubmit-sitemaps.ts` and `gsc-readd-sitemap.ts` (deleting
+the directly submitted files left Google without a source for new months; see
+`gsc-daily.ts`), `indexing-api-rotate.mjs` (Google supports that API only for job
+postings and live streams), and `backfill-index-tier.sh` (replaced by
+`packages/db/scripts/retier-index.ts`).
+
 APIs used: Search Console API v3 (sites, sitemaps, searchAnalytics), URL
 Inspection API v1, Indexing API v3, Service Usage API, (pending) Business
 Profile v4.

@@ -19,9 +19,14 @@ jobs:
           host: 103.83.37.54
           username: deploy
           key: ${{ secrets.VM_SSH_KEY }}
+          script_stop: true
           script: |
             export PATH="$HOME/.bun/bin:$PATH"
             cd /home/deploy/app
             DATABASE_URL="${{ secrets.PROD_DATABASE_URL }}" \
             SEO_HEALTH_WEBHOOK="${{ secrets.SEO_HEALTH_WEBHOOK }}" \
             bun packages/db/scripts/seo-daily-check.ts
+            echo
+            # Reads the Search Console key the server already holds; never prints it.
+            GOOGLE_APPLICATION_CREDENTIALS=/home/deploy/secrets/gsc-key.json \
+            bun scripts/google/gsc-daily.ts --log=/home/deploy/logs/gsc-daily.jsonl
