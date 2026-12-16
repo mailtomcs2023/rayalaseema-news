@@ -97,9 +97,11 @@ export function SectionHub({
           Telugu big, English small/grey, separated by a dash. */}
       <div style={{ maxWidth: 1280, margin: "0 auto", padding: "16px 12px 0", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
         <div style={{ display: "flex", alignItems: "baseline", flexWrap: "wrap", gap: 8 }}>
-          <span style={{ fontFamily: "var(--font-telugu-heading), serif", fontSize: 26, fontWeight: 800, color: "var(--n-900, #111827)" }}>
+          {/* The page's one h1 is the section name people search for, not
+              whichever story happens to lead today. */}
+          <h1 style={{ fontFamily: "var(--font-telugu-heading), serif", fontSize: 26, fontWeight: 800, lineHeight: "var(--lh-loose)", color: "var(--n-900, #111827)", margin: 0 }}>
             {title}
-          </span>
+          </h1>
           {subtitle && (
             <span style={{ fontFamily: "var(--font-telugu-body), sans-serif", fontSize: 12, color: "#6b7280" }}>
               - {subtitle}
@@ -159,7 +161,7 @@ export function SectionHub({
                   </div>
                 )}
                 <div className="hub-lead-text">
-                  <h1 className="hub-lead-title">{lead.title}</h1>
+                  <h2 className="hub-lead-title">{lead.title}</h2>
                   {lead.summary && <p className="hub-lead-dek">{lead.summary}</p>}
                 </div>
               </Link>

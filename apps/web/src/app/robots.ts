@@ -18,6 +18,10 @@
 // Perplexity-User is the on-demand fetcher).
 
 import type { MetadataRoute } from "next";
+import { calendarMonths, sitemapFiles } from "@/lib/sitemap-children";
+
+// Re-rendered hourly so a new month's sitemap appears without a deploy.
+export const revalidate = 3600;
 
 // 2026-12-15: "/_next/" is deliberately NOT disallowed any more. It carries
 // every JS chunk (/_next/static/) and the optimised images
@@ -97,11 +101,9 @@ export default function robots(): MetadataRoute.Robots {
       // they ingest text for model training and send back no citation.
       ...AI_TRAINING_BOTS.map((bot) => ({ userAgent: bot, disallow: "/" })),
     ],
-    // The index only. It references the section sitemap, every monthly article
-    // shard, news, video and RSS - so listing children here as well would just
-    // invite crawlers to fetch the same URLs by two routes and would keep the
-    // retired flat /sitemap.xml alive as a discovery path.
-    sitemap: [`${siteUrl}/sitemap-index.xml`],
+    // The index AND every file in it. Listing only the index hid four months
+    // of stories from Google - see lib/sitemap-children.ts.
+    sitemap: [`${siteUrl}/sitemap-index.xml`, ...sitemapFiles(siteUrl, calendarMonths())],
     // No `host:` - it emitted a Yandex-only directive (deprecated since 2018)
     // that GSC flags as an unknown rule on every robots.txt variant.
   };

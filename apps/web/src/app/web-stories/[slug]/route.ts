@@ -3,9 +3,10 @@
 // Every index-competing article with a hero photo gets a standalone Google
 // Web Story at /web-stories/<slug>: cover page (hero + headline), up to three
 // text pages from the summary/body, and a CTA page linking to the article.
-// Web Stories have their own carousel + Discover surface and historically
-// index far more readily than articles on low-trust domains - a second,
-// independent door into Google, generated with zero editorial work.
+//
+// noindex: each one repeats an article that already has its own page. As
+// separate indexable URLs they were 656 near-copies competing with the
+// originals for the few pages Google opens here each day.
 //
 // Emits raw AMP HTML (no React hydration): amp-story is a static format and
 // Next's app router can serve it from a route handler directly.
@@ -148,6 +149,7 @@ ${textPageMarkup}
     headers: {
       "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": "public, max-age=3600, s-maxage=3600",
+      "X-Robots-Tag": "noindex, follow",
     },
   });
 }

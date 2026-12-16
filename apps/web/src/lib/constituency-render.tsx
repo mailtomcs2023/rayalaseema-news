@@ -15,7 +15,7 @@ import { buildBreadcrumbListSchema, stringifyJsonLd } from "@rayalaseema/seo-sch
 import { articleHref } from "@/lib/article-href";
 import { constituencyHref } from "@/lib/constituency-href";
 import { OlderStoriesLink } from "@/components/older-stories-link";
-import { HUB_PAGE_SIZE, constituencyWhere, getHubPageCount } from "@/lib/hub-pagination";
+import { HUB_PAGE_SIZE, constituencyWhere, getHubIndexStats, getHubPageCount } from "@/lib/hub-pagination";
 import { metaTitle, metaDescription } from "@/lib/meta-text";
 
 const SITE_URL = process.env.SITE_URL || "https://rayalaseemanews.com";
@@ -27,6 +27,7 @@ export async function buildConstituencyMetadata(districtSlug: string, constituen
   });
   if (!constituency) return { title: "Constituency not found" };
   const url = `${SITE_URL}${constituencyHref(constituency.district.slug, constituency.slug)}`;
+  const { indexable } = await getHubIndexStats(constituencyWhere(constituency.id));
   // metaTitle/metaDescription keep long constituency names (Thamballapalle,
   // Anantapur Urban) inside the SERP window; short names keep the suffix.
   const title = metaTitle(`${constituency.nameEn} Constituency News - ${constituency.name} వార్తలు`);
@@ -47,6 +48,8 @@ export async function buildConstituencyMetadata(districtSlug: string, constituen
       "andhra pradesh politics",
     ],
     alternates: { canonical: url },
+    // Same rule as the category hubs: too few stories, not offered to Google.
+    ...(indexable ? {} : { robots: { index: false, follow: true } }),
     openGraph: { title, description, url, type: "website", locale: "te_IN", siteName: "Rayalaseema News" },
   };
 }
@@ -57,7 +60,19 @@ export async function ConstituencyView({ districtSlug, constituencySlug }: { dis
     include: { district: true, mandals: { orderBy: { sortOrder: "asc" } } },
   });
 
-  if (!constituency) return notFound();
+  if (!constituency) {
+    // Links from June 2026 ended in the assembly number (/kurnool/kodumur-143).
+    // Google still asks for them, so send them to the hub instead of a 404.
+    const unnumbered = constituencySlug.match(/^(.+)-\d{3}$/)?.[1];
+    const moved = unnumbered
+      ? await prisma.constituency.findUnique({
+          where: { slug: unnumbered },
+          select: { slug: true, district: { select: { slug: true } } },
+        })
+      : null;
+    if (moved) permanentRedirect(constituencyHref(moved.district.slug, moved.slug));
+    return notFound();
+  }
 
   // Canonical-URL guard: the district segment must match the constituency's
   // real district. /wrong-district/adoni 301s to /kurnool/adoni.
